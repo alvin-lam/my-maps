@@ -210,9 +210,9 @@ GitHub Pages publishes the `/docs` folder of the `prod` branch (**Settings > Pag
 - [ ] **Import and backup:** Add an Import button that loads an exported JSON file, so visitors can restore their map after clearing their browser or switching devices. Remind visitors to back up after they mark 10 or more places.
 - [ ] **Smaller D3:** D3 is served from the site, but in full. Bundling only the parts the map uses would cut about 200 KB.
 - [ ] **Accessibility review:** Check color contrast in every scheme, especially holiday schemes in dark mode and the Vintage style. Add a "Skip to search" link so keyboard users do not have to tab through every country, and make sure counts and messages are announced by screen readers.
-- [ ] **Repository housekeeping:** Redirect the old `world.alltripsconsidered.com` address, and update local checkouts to the renamed repository.
+- [ ] **Repository housekeeping:** Update local checkouts to the renamed repository. The old `world.alltripsconsidered.com` address already redirects here.
 - [ ] **Holiday dates after 2035:** The Lunar New Year and Diwali tables in `docs/js/appearance.js` end in 2035. Add later years before then, or Automatic will skip both holidays from 2036.
-- [ ] **Search and growth:** Add a "How it works" and FAQ section with FAQ structured data, a 404 page, shareable map links and links to My Maps from alltripsconsidered.com. Submit the sitemap in Google Search Console and Bing Webmaster Tools.
+- [ ] **Search and growth:** Add a "How it works" and FAQ section with FAQ structured data, a 404 page, shareable map links and links to My Maps from alltripsconsidered.com. The sitemap is submitted to Google Search Console and Bing Webmaster Tools.
 
 ## Credits and licenses
 
