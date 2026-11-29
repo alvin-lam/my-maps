@@ -247,8 +247,6 @@ body.has-install-banner { padding-bottom: var(--install-banner-height, 140px); }
 #map .country.visited { fill: var(--visited); } #map .country.planning { fill: var(--planning); } #map .country.lived { fill: var(--lived); } #map .country.living { fill: var(--living); }
 #map .country.selected { stroke: var(--text); stroke-width: 1.5; }
 .chooser-note { margin: -4px 0 12px; color: var(--muted); font-size: .9rem; }
-#map .country.marker { stroke: var(--muted); stroke-width: 1; }
-#map .country.marker.selected { stroke: var(--text); stroke-width: 2; }
 #map .country:focus { outline: none; } #map .country:focus-visible { stroke: var(--primary); stroke-width: 2; }
 .map-loading { position: absolute; inset: 0; display: grid; place-items: center; margin: 0; color: var(--muted); }
 .map-zoom { position: absolute; z-index: 3; right: 8px; bottom: 8px; display: flex; flex-direction: column; gap: 4px; }
@@ -400,8 +398,6 @@ body.has-install-banner { padding-bottom: var(--install-banner-height, 140px); }
 :root[data-mapstyle="outline"] #map .country.planning { fill: color-mix(in srgb, var(--planning) 28%, var(--land)); stroke: var(--planning); stroke-width: 2; }
 :root[data-mapstyle="outline"] #map .country.lived { fill: color-mix(in srgb, var(--lived) 28%, var(--land)); stroke: var(--lived); stroke-width: 2; }
 :root[data-mapstyle="outline"] #map .country.living { fill: color-mix(in srgb, var(--living) 28%, var(--land)); stroke: var(--living); stroke-width: 2; }
-:root[data-mapstyle="outline"] #map circle.country.visited, :root[data-mapstyle="outline"] #map circle.country.planning,
-:root[data-mapstyle="outline"] #map circle.country.lived, :root[data-mapstyle="outline"] #map circle.country.living { stroke-width: 1.5; }
 
 /* Map style: Vintage gives the map a parchment look and softens the status colors. */
 :root[data-mapstyle="vintage"] { --sea: #e8dcc0 !important; --land: #d6c39c !important; --land-hover: #c4ad80 !important; --bg: #f4ecdc !important; --surface: #fbf6ea !important; --border: #dccdaa !important; }
@@ -472,5 +468,13 @@ body.has-install-banner { padding-bottom: var(--install-banner-height, 140px); }
 /* Moved from inline style attributes so the Content Security Policy can block inline styles. */
 .noscript-note { padding: 16px; text-align: center; }
 svg.icon-fill { stroke: none; }
-/* Phones: thinner outlines on the small-place dots so they do not crowd the map. */
-@media (max-width: 600px) { #map .country.marker { stroke-width: .6; } #map .country.marker.selected { stroke-width: 1.5; } }
+
+/* Small places: islands and microstates too small to tap on the map. */
+.small-places-note { margin: 8px 0 10px; color: var(--muted); font-size: .9rem; }
+.small-places-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 6px; max-height: 320px; overflow-y: auto; }
+.small-place { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 40px; padding: 6px 10px; font: inherit; font-size: .92rem; text-align: left;
+  color: var(--text); background: var(--surface); border: 1px solid var(--border); border-radius: 8px; cursor: pointer; }
+.small-place:hover { background: var(--bg); }
+.small-place:focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
+.small-place.is-selected { border-color: var(--text); }
+.small-place span { min-width: 0; overflow-wrap: anywhere; }

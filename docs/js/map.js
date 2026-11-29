@@ -29,7 +29,7 @@
     return f;
   }
   var svg = d3.select("#map"), wrap = document.getElementById("map-wrap");
-  var g = svg.append("g"), pathsSel, markers = [];
+  var g = svg.append("g"), pathsSel, markers = [], markerByKey = {};
   var tip = document.createElement("div"); tip.className = "map-tip"; tip.hidden = true; document.body.appendChild(tip);
 
   function load() {
@@ -64,12 +64,6 @@
   window.addEventListener("storage", function (e) { if (e.key === KEY || e.key === null) { data = load(); render(); } });
 
   var W = 960, H = 505;
-  // Keep marker dots the same size on screen at every zoom level (6 px across), with thinner
-  // outlines on phones (see styles.css); zooming in spreads them out for tapping.
-  function markerR(k) {
-    var w = svg.node().getBoundingClientRect().width || W, px = 3;
-    return px * (W / w) / k;
-  }
   // On phones, one finger scrolls the page while the map is at its normal size; two fingers zoom it.
   // Once it is zoomed in, one finger moves the map.
   var zoom = d3.zoom().scaleExtent([1, 24]).translateExtent([[0, 0], [W, H]]).extent([[0, 0], [W, H]])
@@ -80,10 +74,8 @@
     .on("zoom", function (e) {
     g.attr("transform", e.transform);
     wrap.classList.toggle("zoomed", e.transform.k > 1);
-    g.selectAll("circle.marker").attr("r", markerR(e.transform.k));
   });
   svg.call(zoom).on("dblclick.zoom", null);
-  window.addEventListener("resize", function () { g.selectAll("circle.marker").attr("r", markerR(d3.zoomTransform(svg.node()).k)); });
   svg.attr("viewBox", "0 0 " + W + " " + H).attr("preserveAspectRatio", "xMidYMid meet");
   var projection = d3.geoNaturalEarth1();
   var path = d3.geoPath(projection);
@@ -106,17 +98,17 @@
     g.selectAll("path").data(fc.features).join("path")
       .attr("d", path).attr("tabindex", 0)
       .attr("role", "button").attr("aria-label", function (d) { return d.properties.name; });
-    // Places too small to see or tap get a dot on top of them.
+    // Places too small to see or tap on the map are listed under "Small places" instead.
+    // Their centers are kept for zooming to them and for marking them on downloaded images.
     markers = fc.features.filter(function (d) { return path.area(d) < 8; }).map(function (d) {
         // A place that crosses the 180° line spans the whole map, so its flat center lands in the wrong ocean.
         var b = path.bounds(d), c = b[1][0] - b[0][0] > W / 2 ? projection(d3.geoCentroid(d)) : path.centroid(d);
         return { d: d, c: c };
       })
       .filter(function (m) { return isFinite(m.c[0]) && isFinite(m.c[1]); });
-    g.selectAll("circle.marker").data(markers.map(function (m) { return m.d; })).join("circle")
-      .attr("aria-hidden", "true").attr("r", markerR(1))
-      .attr("cx", function (d, i) { return markers[i].c[0]; }).attr("cy", function (d, i) { return markers[i].c[1]; });
-    pathsSel = g.selectAll("path, circle")
+    markers.sort(function (a, b) { return byName(a.d.properties.name, b.d.properties.name); });
+    markerByKey = {}; markers.forEach(function (mk) { markerByKey[mk.d.key] = mk; });
+    pathsSel = g.selectAll("path")
       .on("click", function (e, d) { select(d.key, false); })
       .on("keydown", function (e, d) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); select(d.key, false); } })
       .on("mousemove", function (e, d) { tip.textContent = fullName(d) + (data[d.key] ? " · " + LABEL[data[d.key]] : "") + (d.properties.note ? " · " + d.properties.note : ""); tip.hidden = false; placeTip(e); })
@@ -132,11 +124,29 @@
     var y = e.clientY + 12 + h > vh - 8 ? e.clientY - 12 - h : e.clientY + 12;
     tip.style.left = Math.max(8, x) + "px"; tip.style.top = Math.max(8, y) + "px";
   }
+  // "Small places": a list of every place too small to see on the map, with its status.
+  // Each is a button that opens it in the chooser and zooms the map to it.
+  function renderSmallPlaces() {
+    var list = document.getElementById("small-places-list"), count = document.getElementById("small-places-count");
+    if (!list) return;
+    count.textContent = fmtNum(markers.length);
+    list.replaceChildren();
+    markers.forEach(function (mk) {
+      var d = mk.d, st = data[d.key], li = document.createElement("li"), b = document.createElement("button");
+      b.type = "button"; b.className = "small-place" + (d.key === selectedId ? " is-selected" : "");
+      b.setAttribute("aria-label", fullName(d) + ", " + (st ? LABEL[st] : "not marked"));
+      b.appendChild(dot(st || "none"));
+      var t = document.createElement("span"); t.textContent = fullName(d); b.appendChild(t);
+      b.addEventListener("click", function () { select(d.key, true); });
+      li.appendChild(b); list.appendChild(li);
+    });
+  }
   function render() {
-    if (pathsSel) pathsSel.attr("class", function (d) { return "country" + (this.tagName === "circle" ? " marker" : "") + (data[d.key] ? " " + data[d.key] : "") + (d.key === selectedId ? " selected" : ""); });
+    if (pathsSel) pathsSel.attr("class", function (d) { return "country" + (data[d.key] ? " " + data[d.key] : "") + (d.key === selectedId ? " selected" : ""); });
     STATUSES.forEach(function (s) {
       document.getElementById("count-" + s).textContent = fmtNum(Object.keys(data).filter(function (k) { return data[k] === s && byId[k]; }).length);
     });
+    renderSmallPlaces();
     var grid = document.getElementById("lists-grid"); grid.replaceChildren();
     STATUSES.forEach(function (s) {
       var col = document.createElement("div");
@@ -164,6 +174,8 @@
       var b = path.bounds(byId[id]), dx = b[1][0] - b[0][0], dy = b[1][1] - b[0][1];
       var k = Math.max(1, Math.min(8, 0.5 / Math.max(dx / W, dy / H)));
       var cx = (b[0][0] + b[1][0]) / 2, cy = (b[0][1] + b[1][1]) / 2;
+      // Small places: zoom in close on their center so they can be seen.
+      var mk = markerByKey[id]; if (mk) { k = 16; cx = mk.c[0]; cy = mk.c[1]; }
       svg.transition().duration(600).call(zoom.transform, d3.zoomIdentity.translate(W / 2, H / 2).scale(k).translate(-cx, -cy));
     }
     render();
