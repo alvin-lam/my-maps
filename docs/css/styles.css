@@ -474,3 +474,6 @@ body.has-install-banner { padding-bottom: var(--install-banner-height, 140px); }
 svg.icon-fill { stroke: none; }
 /* Phones: thinner outlines on the small-place dots so they do not crowd the map. */
 @media (max-width: 600px) { #map .country.marker { stroke-width: .6; } #map .country.marker.selected { stroke-width: 1.5; } }
+
+/* Small place dots can be hidden from the Appearance panel. The places stay clickable when zoomed in and in search. */
+:root[data-dots="off"] #map circle.marker { display: none; }

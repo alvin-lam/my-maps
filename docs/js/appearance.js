@@ -61,6 +61,8 @@
 
   var mode = get(THEME_KEY); if (mode !== "light" && mode !== "dark") mode = "system";
   var mapStyle = get("my-maps-map-style"); if (mapStyle !== "outline" && mapStyle !== "vintage") mapStyle = "flat";
+  // Dots that mark places too small to tap on the map. Shown unless the visitor hides them.
+  var dots = get("my-maps-dots") === "off" ? "off" : "on";
   var decor = get("my-maps-decorations") === "off" ? "off" : "on";
   var reduceMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   var scheme = get(SCHEME_KEY); if (scheme !== "auto" && !Object.prototype.hasOwnProperty.call(byId, scheme)) scheme = "auto";
@@ -75,7 +77,8 @@
   }
   window.syncThemeColor = syncThemeColor;
   function applyMapStyle() { if (mapStyle === "flat") root.removeAttribute("data-mapstyle"); else root.setAttribute("data-mapstyle", mapStyle); }
-  applyMode(); applyScheme(); applyMapStyle();
+  function applyDots() { if (dots === "off") root.setAttribute("data-dots", "off"); else root.removeAttribute("data-dots"); }
+  applyMode(); applyScheme(); applyMapStyle(); applyDots();
 
   // Holiday decorations: a short, gentle animation over the map when a holiday scheme is on.
   var DECOR = {
@@ -198,6 +201,10 @@
 
     var modeBtns = Array.prototype.slice.call(panel.querySelectorAll(".mode-switch button[data-mode]"));
     var styleBtns = Array.prototype.slice.call(panel.querySelectorAll("[data-mapstyle]"));
+    var dotBtns = Array.prototype.slice.call(panel.querySelectorAll("[data-dots]"));
+    dotBtns.forEach(function (b) {
+      b.addEventListener("click", function () { dots = b.dataset.dots; set("my-maps-dots", dots === "off" ? "off" : null); applyDots(); sync(); });
+    });
     var decorBtns = Array.prototype.slice.call(panel.querySelectorAll("[data-decor]"));
     styleBtns.forEach(function (b) {
       b.addEventListener("click", function () { mapStyle = b.dataset.mapstyle; set("my-maps-map-style", mapStyle === "flat" ? null : mapStyle); applyMapStyle(); sync(); });
@@ -237,6 +244,7 @@
       var r = resolved();
       modeBtns.forEach(function (b) { b.setAttribute("aria-checked", String(b.dataset.mode === mode)); });
       styleBtns.forEach(function (b) { b.setAttribute("aria-checked", String(b.dataset.mapstyle === mapStyle)); });
+      dotBtns.forEach(function (b) { b.setAttribute("aria-checked", String(b.dataset.dots === dots)); });
       decorBtns.forEach(function (b) { b.setAttribute("aria-checked", String(b.dataset.decor === (reduceMotion ? "off" : decor))); });
       cards.forEach(function (c) { c.setAttribute("aria-checked", String(c.dataset.scheme === scheme)); });
       var today = new Date(), dayText = today.toLocaleDateString(undefined, { month: "long", day: "numeric" });
@@ -269,7 +277,7 @@
         });
       });
     }
-    arrows(modeBtns, 3); arrows(styleBtns, 3); arrows(decorBtns, 2); arrows(cards, 3);
+    arrows(modeBtns, 3); arrows(styleBtns, 3); arrows(dotBtns, 2); arrows(decorBtns, 2); arrows(cards, 3);
     // Play the decoration once the map has loaded.
     setTimeout(decorate, 1200);
     if (media && media.addEventListener) media.addEventListener("change", sync);

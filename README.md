@@ -39,6 +39,7 @@ One button opens the Appearance panel.
 
 - **Mode:** System, Light or Dark. System follows the device.
 - **Map style:** Flat, Outline (a tinted fill with a bold border) or Vintage (parchment tones).
+- **Small place dots:** Show or hide the dots that mark places too small to tap on the map. They are shown by default. When hidden, those places can still be found with search or clicked when zoomed in.
 - **Color scheme:**
   - **Automatic** is the default. It follows the seasons and these holidays: New Year's Eve, Lunar New Year, Valentine's Day, St. Patrick's Day, Earth Day, Pride, Independence Day, Halloween, Diwali, Thanksgiving and Christmas. When two holidays overlap, the one whose own date is closer wins, so Valentine's Day always has February 14 and Halloween always has October 31.
   - **Classic:** Classic, Daylight (best in light mode) and Midnight (best in dark mode).
