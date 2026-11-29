@@ -17,14 +17,20 @@ agent's job, so leave it out unless a bug you found depends on it.
 - `docs/` is the published site. `scripts/` holds the map data build and is
   not published.
 - `scripts/rules.mjs` defines territory splits (`TERRITORIES`), places added
-  as small circles (`TINY`), full names (`FULL`) and codes (`ISO`).
-  `scripts/source/disputed.json` holds disputed and occupied area outlines.
+  as small circles (`TINY`), full names (`FULL`), codes (`ISO`), other and
+  former names (`ALIAS`), disputed notes not in `disputed.json` (`NOTES`,
+  including Taiwan `158`), names in official languages (`NATIVE`,
+  `NATIVE_REGION`, `OFFICIAL_LANGS`).
+  `scripts/source/disputed.json` holds disputed and occupied area outlines
+  and most of their notes.
   `scripts/build-map.mjs` (run with `npm run build` in `scripts/`) writes
   `docs/data/world.json` (shapes) and `docs/data/places.json`.
 - `docs/data/places.json`: each place keyed by its saved id, such as `840`
-  for the United States or `x-Crimea`, as `{n, c2, c3, f, note}`: name,
-  two- and three-letter codes, flag and note. These keys must never change,
-  because visitors' saved maps use them.
+  for the United States or `x-Crimea`, as `{n, c2, c3, f, note, a, l, tiny}`:
+  name, two- and three-letter codes, flag, note, other names, names in
+  official languages and the small-place flag. Only `n` is always present;
+  some places (such as `x-Crimea` and `x-Somaliland`) have no codes. These
+  keys must never change, because visitors' saved maps use them.
 - `docs/js/map.js`: the map, `STATUSES`, `LABEL`, search, counts, the
   "My countries" lists, export, download and share. Statuses are saved in
   `localStorage` under `world-map-statuses`.
@@ -32,12 +38,17 @@ agent's job, so leave it out unless a bug you found depends on it.
   (which scheme Automatic picks for a date), the `LUNAR` and `DIWALI` date
   tables, the hemisphere guess and holiday decorations in `DECOR`.
   Settings are saved under `world-map-theme`, `my-maps-scheme`,
-  `my-maps-map-style`, `my-maps-decorations` and `my-maps-holiday-seen`.
-- `docs/js/install.js`: install banner, offline and update messages.
+  `my-maps-map-style`, `my-maps-decorations`, `my-maps-dots` (show or hide
+  small place dots) and `my-maps-holiday-seen`.
+- `docs/js/install.js`: install banner, offline and update messages. It
+  saves `my-maps-install-snoozed-until`.
   `docs/sw.js`: the service worker, its `VERSION` and `SHELL_FILES`.
 - `docs/index.html` and `docs/privacy.html` carry a Content Security Policy
   with Trusted Types in a `<meta>` tag. The page must make no third-party
-  requests.
+  requests. `privacy.html` is styled by `docs/css/privacy.css`.
+- Both pages link `favicon.ico` (the globe app icon, 16, 32 and 48 px) and
+  the browser tab icons `docs/assets/tabicon-32.png` and `tabicon-192.png`
+  (the All Trips Considered artwork).
 
 ## Scope
 
@@ -62,19 +73,24 @@ off-site request.
 
 ### 1. Offline, install and security
 - Every path in `SHELL_FILES` must exist. Every file the page loads should
-  be in `SHELL_FILES`. Load the site, go offline and reload: it must still
-  work.
+  be in `SHELL_FILES`, including `favicon.ico`, both tab icons,
+  `privacy.html` and `css/privacy.css`. Load the site and the privacy page,
+  go offline and reload each: both must still work.
 - Compare `docs/` with the last commit that changed `VERSION` in `sw.js`.
   If a cached file changed since then without a version bump, report it.
 - Check for any CSP or Trusted Types violation, inline script or style, or
   request to another host. Check that the CSP is the same in `index.html`,
-  `privacy.html` and the Cloudflare header in the README.
+  `privacy.html` and the Cloudflare header in the README, except that only
+  the header carries `frame-ancestors 'none'` (a `<meta>` policy cannot).
+- Check that `favicon.ico` and the tab icons exist at their stated sizes
+  and that both pages link the same ones.
 - Check the manifest: name, colors, icons (each file exists and has the
   stated size) and the description matching the page description.
 
 ### 2. Edge cases
 Try: corrupt JSON, an array, `null` and unknown keys or statuses in
-`world-map-statuses`; `localStorage` that throws; a very long search; a
+`world-map-statuses`; unknown values in `my-maps-dots` and the other
+settings; `localStorage` that throws; a very long search; a
 search with no results; marking every place; changing a status twice
 quickly; closing the chooser with Escape; the back button; resizing the
 window while zoomed; touch pinch on a phone viewport; and a page left open
@@ -97,7 +113,7 @@ Publish the report as an HTML page with the Artifact tool, titled
 Report. Re-running the agent updates the same page. The page has these
 parts, in this order:
 
-1. **Header**: "Quality check, run N" with the date, the title, and one
+1. **Header**: "Bug hunt, run N" with the date, the title, and one
    line naming the branch and commit tested.
 2. **tl;dr**: three panels side by side (stacked on phones).
    - **What is working**: 5 to 8 short lines with counts, such as
