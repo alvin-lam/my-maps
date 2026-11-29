@@ -64,9 +64,10 @@
   window.addEventListener("storage", function (e) { if (e.key === KEY || e.key === null) { data = load(); render(); } });
 
   var W = 960, H = 505;
-  // Keep marker dots the same size on screen at every zoom level, and large enough to tap on phones.
+  // Keep marker dots the same size on screen at every zoom level. Phones get slightly smaller dots
+  // so they do not crowd the small map; zooming in spreads them out for tapping.
   function markerR(k) {
-    var w = svg.node().getBoundingClientRect().width || W, px = w < 600 ? 4.5 : 3;
+    var w = svg.node().getBoundingClientRect().width || W, px = w < 600 ? 2 : 3;
     return px * (W / w) / k;
   }
   // On phones, one finger scrolls the page while the map is at its normal size; two fingers zoom it.
