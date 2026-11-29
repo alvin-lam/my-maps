@@ -18,14 +18,20 @@ agent's job, so leave it out.
 - `docs/` is the published site. `scripts/` holds the map data build and is
   not published.
 - `scripts/rules.mjs` defines territory splits (`TERRITORIES`), places added
-  as small circles (`TINY`), full names (`FULL`) and codes (`ISO`).
-  `scripts/source/disputed.json` holds disputed and occupied area outlines.
+  as small circles (`TINY`), full names (`FULL`), codes (`ISO`), other and
+  former names (`ALIAS`), disputed notes not in `disputed.json` (`NOTES`,
+  including Taiwan `158`), names in official languages (`NATIVE`,
+  `NATIVE_REGION`, `OFFICIAL_LANGS`).
+  `scripts/source/disputed.json` holds disputed and occupied area outlines
+  and most of their notes.
   `scripts/build-map.mjs` (run with `npm run build` in `scripts/`) writes
   `docs/data/world.json` (shapes) and `docs/data/places.json`.
 - `docs/data/places.json`: each place keyed by its saved id, such as `840`
-  for the United States or `x-Crimea`, as `{n, c2, c3, f, note}`: name,
-  two- and three-letter codes, flag and note. These keys must never change,
-  because visitors' saved maps use them.
+  for the United States or `x-Crimea`, as `{n, c2, c3, f, note, a, l, tiny}`:
+  name, two- and three-letter codes, flag, note, other names, names in
+  official languages and the small-place flag. Only `n` is always present;
+  some places (such as `x-Crimea` and `x-Somaliland`) have no codes. These
+  keys must never change, because visitors' saved maps use them.
 - `docs/js/map.js`: the map, `STATUSES`, `LABEL`, search, counts, the
   "My countries" lists, export, download and share. Statuses are saved in
   `localStorage` under `world-map-statuses`.
@@ -33,12 +39,17 @@ agent's job, so leave it out.
   (which scheme Automatic picks for a date), the `LUNAR` and `DIWALI` date
   tables, the hemisphere guess and holiday decorations in `DECOR`.
   Settings are saved under `world-map-theme`, `my-maps-scheme`,
-  `my-maps-map-style`, `my-maps-decorations` and `my-maps-holiday-seen`.
-- `docs/js/install.js`: install banner, offline and update messages.
+  `my-maps-map-style`, `my-maps-decorations`, `my-maps-dots` (show or hide
+  small place dots) and `my-maps-holiday-seen`.
+- `docs/js/install.js`: install banner, offline and update messages. It
+  saves `my-maps-install-snoozed-until`.
   `docs/sw.js`: the service worker, its `VERSION` and `SHELL_FILES`.
 - `docs/index.html` and `docs/privacy.html` carry a Content Security Policy
   with Trusted Types in a `<meta>` tag. The page must make no third-party
-  requests.
+  requests. `privacy.html` is styled by `docs/css/privacy.css`.
+- Both pages link `favicon.ico` (the globe app icon, 16, 32 and 48 px) and
+  the browser tab icons `docs/assets/tabicon-32.png` and `tabicon-192.png`
+  (the All Trips Considered artwork).
 
 ## Scope
 
@@ -73,7 +84,9 @@ and dark mode, and in each map style (Flat, Outline, Vintage). Look for:
 - panels and menus (chooser, Appearance, Export, Download, Share, install
   banner, toasts) that open off screen, overlap the map controls or cannot
   be closed;
-- missing or broken icons, flags shown as two letters, or broken images;
+- missing or broken icons, flags shown as two letters, or broken images,
+  including the tab icons and `favicon.ico` on both pages (each file exists
+  and has its stated size);
 - labels or counts that are blank or say `undefined` or `NaN`.
 Take screenshots only as evidence for a finding.
 
@@ -91,12 +104,20 @@ Take screenshots only as evidence for a finding.
   data and is a severe finding.
 - Search: full names, two- and three-letter codes, partial names, accented
   names typed without accents (Curaçao as curacao), case, and the keyboard
-  (arrow keys, Enter, Escape).
+  (arrow keys, Enter, Escape). Also: names in official languages
+  (Deutschland, 日本, España), other and former names from `ALIAS` (Turkey,
+  Swaziland, Ivory Coast), and "St" finding "Saint". Each result shows the
+  English name, then official names, then the flag, with no repeated
+  English name.
+- Small place dots: with Show, every tiny place has a dot. With Hide,
+  marked and selected places keep their dot and the rest stay findable by
+  search. The choice persists after a reload.
 - Zoom and pan: buttons, wheel, drag and the reset button. Check that dots
   for small places stay tappable at every zoom level.
 
 ### 3. Place data
-Compare `places.json` and `scripts/rules.mjs` with current sources:
+Compare `places.json`, `scripts/rules.mjs` and
+`scripts/source/disputed.json` with current sources:
 - **Codes**: two- and three-letter codes against ISO 3166-1 (the UN
   Statistics Division M49 page or the ISO Online Browsing Platform).
   Flag retired, reassigned or missing codes.
@@ -119,8 +140,8 @@ not guess.
 - Export CSV, JSON and TXT with an empty map, one place and many places.
   Check the contents match the marks, names with commas or quotes are
   escaped in CSV, and the JSON parses.
-- Download JPG, PNG and SVG. Check the pixel size (JPG and PNG 2160 × 1132,
-  SVG 1080 × 566), that the headline count, status counts and site address
+- Download JPG, PNG and SVG. Check the size (all three are 1200 × 630),
+  that the headline count, status counts and site address
   are correct, and that the colors follow the current scheme and mode.
 - Share each shape: Square 1080 × 1080, Portrait 1080 × 1350, Landscape
   1080 × 566 and Story 1080 × 1920. In Story, no text may fall in the top
@@ -142,7 +163,8 @@ text, a blank map or a file that will not open.
   from each other and from the sea and unmarked land.
 - Decorations: they play only during holidays, can be turned off, stay off
   with `prefers-reduced-motion: reduce`, and do not block clicks on the map.
-- Saved settings with unknown values must fall back to the defaults.
+- Saved settings with unknown values (including `my-maps-dots`) must fall
+  back to the defaults.
 
 ### 6. README matches behavior
 Read `README.md` and test each concrete claim it makes about behavior:
@@ -156,7 +178,8 @@ the site actually does.
 
 Publish the report as an HTML page with the Artifact tool, titled
 "My Maps QC Report", in the same layout as the Points Calculator QC
-Report. Re-running the agent updates the same page. The page has these
+Report. Re-running the agent updates the same page
+(https://claude.ai/artifact/SZ92HEibbzv1Ppvcp66ueb). The page has these
 parts, in this order:
 
 1. **Header**: "Quality check, run N" with the date, the title, and one
