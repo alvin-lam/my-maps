@@ -72,7 +72,7 @@
   }
   // On phones, one finger scrolls the page while the map is at its normal size; two fingers zoom it.
   // Once it is zoomed in, one finger moves the map.
-  var zoom = d3.zoom().scaleExtent([1, 12]).translateExtent([[0, 0], [W, H]]).extent([[0, 0], [W, H]])
+  var zoom = d3.zoom().scaleExtent([1, 24]).translateExtent([[0, 0], [W, H]]).extent([[0, 0], [W, H]])
     .filter(function (e) {
       if (e.type === "touchstart" && e.touches.length < 2 && d3.zoomTransform(svg.node()).k <= 1) return false;
       return (!e.ctrlKey || e.type === "wheel") && !e.button;
