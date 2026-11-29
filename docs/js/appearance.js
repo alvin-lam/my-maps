@@ -48,7 +48,8 @@
     if (near(d, y, thanksgiving(y), 3, 3)) return "thanksgiving";
     if (m === 2 && day >= 10 && day <= 17) return "st-patricks-day";
     if (m === 3 && day >= 15 && day <= 22) return "earth-day";
-    if (m === 11 && day <= 26) return "christmas";
+    // Christmas runs from the end of Thanksgiving week through December 26, so no season shows in between.
+    if ((m === 11 && day <= 26) || (m === 10 && day > thanksgiving(y)[1] + 3)) return "christmas";
     if ((m === 5 && day >= 28) || (m === 6 && day <= 5)) return "independence-day";
     if (m === 5) return "pride";
     // Seasons flip for the southern hemisphere; holidays stay on their dates.

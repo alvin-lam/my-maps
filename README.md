@@ -39,7 +39,7 @@ One button opens the Appearance panel.
 
 - **Mode:** System, Light or Dark. System follows the device.
 - **Map style:** Flat, Outline (a tinted fill with a bold border) or Vintage (parchment tones).
-- **Small place dots:** Show or hide the dots that mark places too small to tap on the map. They are shown by default. When hidden, those places can still be found with search or clicked when zoomed in.
+- **Small place dots:** Show or hide the dots that mark places too small to tap on the map. They are shown by default. When hidden, places you have marked and the one you have selected keep their dot; the rest can be found with search.
 - **Color scheme:**
   - **Automatic** is the default. It follows the seasons and these holidays: New Year's Eve, Lunar New Year, Valentine's Day, St. Patrick's Day, Earth Day, Pride, Independence Day, Halloween, Diwali, Thanksgiving and Christmas. When two holidays overlap, the one whose own date is closer wins, so Valentine's Day always has February 14 and Halloween always has October 31.
   - **Classic:** Classic, Daylight (best in light mode) and Midnight (best in dark mode).
@@ -183,7 +183,7 @@ The site follows the hardening in `atc-web-template`:
 
 - **Content Security Policy:** A `<meta>` policy in `docs/index.html` and `docs/privacy.html` lets scripts, styles, fonts, data and the offline worker load only from this site. There is no inline code and no `eval`. Keep the policy the same in both pages. If a feature needs another source or an HTML sink, add it to both pages' policies and to the Cloudflare header below.
 - **Trusted Types:** The browser blocks `innerHTML` and similar HTML sinks. Build interface with `textContent`, `createElement` and `replaceChildren`. The only allowed policy, `my-maps-sw`, approves the offline worker's address (`sw.js`) and nothing else.
-- **No third-party requests:** The font, libraries and map data are all served from the site itself. The page makes no requests to other services. Share buttons only open the chosen service's link.
+- **No third-party requests:** The font, libraries and map data are all served from the site itself. The page makes no requests to other services. Share images and videos are made on the device and saved or passed to the share sheet; nothing is uploaded.
 - **Checked input:** Saved data that cannot be read as a map is ignored, and saved settings are checked against the known values before use.
 - **Offline cache:** The service worker saves only successful, same-site responses, each under its own address.
 

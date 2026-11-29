@@ -475,5 +475,6 @@ svg.icon-fill { stroke: none; }
 /* Phones: thinner outlines on the small-place dots so they do not crowd the map. */
 @media (max-width: 600px) { #map .country.marker { stroke-width: .6; } #map .country.marker.selected { stroke-width: 1.5; } }
 
-/* Small place dots can be hidden from the Appearance panel. The places stay clickable when zoomed in and in search. */
-:root[data-dots="off"] #map circle.marker { display: none; }
+/* Small place dots can be hidden from the Appearance panel. Places you have marked, and the one you have selected,
+   keep their dot so they stay visible; the rest can be found with search. */
+:root[data-dots="off"] #map circle.marker:not(.visited):not(.planning):not(.lived):not(.living):not(.selected) { display: none; }

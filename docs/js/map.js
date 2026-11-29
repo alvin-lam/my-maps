@@ -300,7 +300,7 @@
       blob.arrayBuffer().then(function (b) { done(new Blob([webmDuration(new Uint8Array(b), length)], { type: blob.type }), "webm"); })
         .catch(function () { done(blob, "webm"); });
     };
-    var HOLD = 1200, length = dec.duration + HOLD, start = null, last = 0;
+    var HOLD = 1000, length = dec.duration + HOLD, start = null, last = 0;
     // The color band along the bottom slides sideways through the four status colors and loops seamlessly.
     var c = L.c, bandY = L.h - L.band, flow = ctx.createLinearGradient(0, 0, L.w, 0);
     ["visited", "planning", "lived", "living", "visited"].forEach(function (k, i) { flow.addColorStop(i / 4, c[k]); });
@@ -368,13 +368,6 @@
   // Draws a social-ready image: a bold headline with the number of places visited, the map large,
   // the status counts as chips and the site address. Text stays inside each format's safe area
   // (Stories and Reels cover about 250 px at the top and bottom with their own controls).
-  function roundRect(ctx, x, y, w, h, r) {
-    ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r);
-    ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
-  }
-  function fitFont(ctx, text, weight, size, family, maxW) {
-    do { ctx.font = weight + " " + size + "px " + family; size -= 2; } while (ctx.measureText(text).width > maxW && size > 12);
-  }
   // Works out where everything goes on a share or download image. Sizes are tuned for a 1080 px wide image.
   var SANS = "system-ui, -apple-system, \"Segoe UI\", sans-serif", SERIF = '"Instrument Serif", Georgia, serif';
   var measureCtx = document.createElement("canvas").getContext("2d");
