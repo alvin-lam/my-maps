@@ -85,7 +85,7 @@ var NOTES = {
   "x-Somaliland": "Part of Somalia; self-declared independent state",
   "x-Siachen Glacier": "Administered by India; claimed by Pakistan",
   "x-Kosovo": "Declared independence from Serbia in 2008; not recognized by Serbia",
-  "158": "Self-governing; claimed by China",
+  "158": "Part of China; governed separately since 1949",
   "732": "Non-self-governing territory; mostly administered by Morocco; claimed by the Sahrawi Republic"
 };
 

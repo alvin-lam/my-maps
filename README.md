@@ -25,10 +25,10 @@ Live site: https://mymaps.alltripsconsidered.com/
 ### Export, download and share
 
 - **Export:** Save your list as CSV, JSON or TXT.
-- **Download:** Save the map as JPG, PNG or SVG in the same design as the Share images: a headline with the number of countries you have been to, the map, your status counts and the site address, in the wide 1.91:1 shape. JPG and PNG are 2160 × 1132. The SVG opens at the same size, scales to any size and carries its own copy of the title font.
+- **Download:** Save the map as JPG, PNG or SVG in the same design as the Share images: a headline with the number of places you have been to, the map, your status counts and the site address, in the wide 1.91:1 shape. All three are 1200 × 630, the most common size for wide images and link previews. The SVG also scales to any size and carries its own copy of the title font.
 - **Share:** Make an Instagram-ready image of your map.
   - **Shapes:** Square (1:1, 1080 × 1080), Portrait (4:5, 1080 × 1350), Landscape (1.91:1, 1080 × 566) and Story (9:16, 1080 × 1920).
-  - **Design:** A headline with the number of countries you have been to, the map, your status counts and the site address, in your color scheme. Story images keep text clear of the top and bottom 250 px that Instagram covers.
+  - **Design:** A headline with the number of places you have been to, the map, your status counts and the site address, in your color scheme. Story images keep text clear of the top and bottom 250 px that Instagram covers.
   - **Format:** JPG, which Instagram and most networks prefer.
   - **Holiday video:** During a holiday with decorations on, Share makes an 8-second video instead, with the decoration playing over the map and the color band along the bottom flowing through the status colors. It is MP4 where the browser supports it, otherwise WebM.
   - **Delivery:** On phones the file opens in the share sheet; for videos, a Share button appears when the video is ready. Elsewhere it downloads.
