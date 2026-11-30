@@ -574,17 +574,17 @@
     matches.forEach(function (c, i) {
       var li = document.createElement("li"); li.id = "opt-" + i; li.setAttribute("role", "option");
       li.appendChild(dot(data[c.key] || "none"));
-      // English | names in the official languages | flag. When only an official name matches, it moves to the front.
+      // English name, names in the official languages, then the flag. When only an official name matches, it moves to the front.
       var pr = c.properties, local = pr.l.slice();
       if (norm(pr.name).indexOf(q) === -1) local.sort(function (a, b) { return (norm(a).indexOf(q) !== -1 ? 0 : 1) - (norm(b).indexOf(q) !== -1 ? 0 : 1); });
       function part(cls, text) { var s = document.createElement("span"); s.className = cls; s.textContent = text; li.appendChild(s); return s; }
       part("r-en", pr.name);
       if (local.length) {
-        part("r-sep", "|").setAttribute("aria-hidden", "true");
         var nat = part("r-local", ""); nat.title = local.join(" · ");
         local.forEach(function (n, j) { if (j) nat.appendChild(document.createTextNode(" · ")); var bd = document.createElement("bdi"); bd.textContent = n; nat.appendChild(bd); });
       }
-      if (pr.f) { part("r-sep", "|").setAttribute("aria-hidden", "true"); part("r-flag", pr.f); }
+      // The flag sits at the right edge of every row.
+      if (pr.f) part("r-flag", pr.f);
       li.addEventListener("mousedown", function (e) { e.preventDefault(); pick(i); });
       list.appendChild(li);
     });

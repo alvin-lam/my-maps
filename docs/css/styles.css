@@ -488,3 +488,6 @@ svg.icon-fill { stroke: none; }
 .search-clear { right: 42px; }
 .search-clear:hover, .search-toggle:hover { color: var(--text); }
 .search-clear:focus-visible, .search-toggle:focus-visible { outline: 2px solid var(--primary); outline-offset: -2px; }
+
+/* Search results: flag pinned to the right edge. */
+.search-results .r-flag { margin-left: auto; padding-left: 8px; }
