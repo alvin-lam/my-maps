@@ -546,22 +546,29 @@
   document.addEventListener("click", function () { menus.forEach(function (m) { m(); }); });
 
   // Search
+  // A searchable drop-down: focusing the box or pressing the arrow lists every place A to Z,
+  // and typing narrows the list. The × clears the box.
   var input = document.getElementById("country-search"), list = document.getElementById("search-results"), active = -1, matches = [];
+  var clearBtn = document.getElementById("search-clear"), toggleBtn = document.getElementById("search-toggle");
+  function setOpen(open) {
+    list.hidden = !open; input.setAttribute("aria-expanded", String(open)); toggleBtn.setAttribute("aria-expanded", String(open));
+    toggleBtn.setAttribute("aria-label", open ? "Hide the list" : "Show all countries");
+  }
   // Accents and periods are ignored, so "curacao" finds Curaçao and "U.S." finds "US".
   function norm(s) { return s.normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/\./g, "").toLowerCase(); }
   function showResults() {
     // "St" and "St." also match "Saint", as in St Kitts or St. Lucia.
     var q = norm(input.value.trim()).replace(/(^|\s)st\.?(\s|$)/g, "$1saint$2").trim();
-    if (!q) { list.hidden = true; input.setAttribute("aria-expanded", "false"); return; }
-    matches = countries.filter(function (c) { var k = codes(c); return norm(c.properties.name).indexOf(q) !== -1 || c.properties.a.concat(c.properties.l).some(function (n) { return norm(n).indexOf(q) !== -1; }) || (k && (norm(k.a2) === q || norm(k.a3) === q)); })
-      .sort(function (a, b) { return rank(a) - rank(b); }).slice(0, 8);
+    clearBtn.hidden = !input.value;
+    matches = !q ? countries.slice() : countries.filter(function (c) { var k = codes(c); return norm(c.properties.name).indexOf(q) !== -1 || c.properties.a.concat(c.properties.l).some(function (n) { return norm(n).indexOf(q) !== -1; }) || (k && (norm(k.a2) === q || norm(k.a3) === q)); })
+      .sort(function (a, b) { return rank(a) - rank(b); });
     // Exact matches of a code or another name first, then names that start with the text, then the rest.
     function rank(c) {
       var k = codes(c); if (k && (norm(k.a2) === q || norm(k.a3) === q)) return 0;
       if (c.properties.a.concat(c.properties.l).some(function (n) { return norm(n) === q; })) return 0;
       return norm(c.properties.name).indexOf(q) === 0 || c.properties.l.some(function (n) { return norm(n).indexOf(q) === 0; }) ? 1 : 2;
     }
-    active = matches.length ? 0 : -1;
+    active = q && matches.length ? 0 : -1;
     list.replaceChildren();
     if (!matches.length) { var li = document.createElement("li"); li.className = "empty"; li.textContent = "No matching country"; list.appendChild(li); }
     matches.forEach(function (c, i) {
@@ -581,20 +588,28 @@
       li.addEventListener("mousedown", function (e) { e.preventDefault(); pick(i); });
       list.appendChild(li);
     });
-    highlight(); list.hidden = false; input.setAttribute("aria-expanded", "true");
+    highlight(); setOpen(true); list.scrollTop = 0;
   }
   function highlight() {
     Array.prototype.forEach.call(list.children, function (li, i) { li.setAttribute("aria-selected", String(i === active)); });
-    if (active >= 0) input.setAttribute("aria-activedescendant", "opt-" + active); else input.removeAttribute("aria-activedescendant");
+    if (active >= 0) { input.setAttribute("aria-activedescendant", "opt-" + active); var el = list.children[active]; if (el && el.scrollIntoView) el.scrollIntoView({ block: "nearest" }); }
+    else input.removeAttribute("aria-activedescendant");
   }
-  function pick(i) { var c = matches[i]; if (!c) return; input.value = ""; list.hidden = true; input.setAttribute("aria-expanded", "false"); select(c.key, true); }
+  function pick(i) { var c = matches[i]; if (!c) return; input.value = ""; clearBtn.hidden = true; setOpen(false); select(c.key, true); }
   input.addEventListener("input", showResults);
+  input.addEventListener("focus", function () { if (countries.length) showResults(); });
+  input.addEventListener("click", function () { if (list.hidden && countries.length) showResults(); });
+  // Buttons keep focus in the box (mousedown is cancelled) so the list does not close.
+  toggleBtn.addEventListener("mousedown", function (e) { e.preventDefault(); });
+  toggleBtn.addEventListener("click", function () { if (list.hidden) { input.focus(); showResults(); } else setOpen(false); });
+  clearBtn.addEventListener("mousedown", function (e) { e.preventDefault(); });
+  clearBtn.addEventListener("click", function () { input.value = ""; input.focus(); showResults(); });
   input.addEventListener("keydown", function (e) {
-    if (list.hidden) return;
+    if (list.hidden) { if (e.key === "ArrowDown" || (e.altKey && e.key === "ArrowDown")) { e.preventDefault(); showResults(); } return; }
     if (e.key === "ArrowDown") { e.preventDefault(); active = Math.min(matches.length - 1, active + 1); highlight(); }
     else if (e.key === "ArrowUp") { e.preventDefault(); active = Math.max(0, active - 1); highlight(); }
     else if (e.key === "Enter") { e.preventDefault(); pick(active); }
-    else if (e.key === "Escape") { list.hidden = true; input.setAttribute("aria-expanded", "false"); }
+    else if (e.key === "Escape") { e.preventDefault(); if (input.value) { input.value = ""; showResults(); } else setOpen(false); }
   });
-  input.addEventListener("blur", function () { list.hidden = true; input.setAttribute("aria-expanded", "false"); });
+  input.addEventListener("blur", function () { setOpen(false); });
 })();

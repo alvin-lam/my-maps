@@ -190,8 +190,10 @@
     <section class="card">
       <div class="search-wrap">
         <label for="country-search" class="visually-hidden">Search for a country</label>
-        <input id="country-search" type="search" placeholder="Search for a country…" autocomplete="off" spellcheck="false"
+        <input id="country-search" type="text" placeholder="Search or choose a country…" autocomplete="off" spellcheck="false"
           role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="search-results">
+        <button type="button" class="search-clear" id="search-clear" aria-label="Clear search" title="Clear" hidden>×</button>
+        <button type="button" class="search-toggle" id="search-toggle" aria-label="Show all countries" aria-controls="search-results" aria-expanded="false" tabindex="-1">▾</button>
         <ul id="search-results" class="search-results" role="listbox" hidden></ul>
       </div>
       <div class="stats" id="stats">

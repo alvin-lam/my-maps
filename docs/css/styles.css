@@ -226,7 +226,7 @@ body.has-install-banner { padding-bottom: var(--install-banner-height, 140px); }
 .search-wrap { position: relative; margin-bottom: 12px; }
 #country-search { width: 100%; font: inherit; padding: 10px 14px; min-height: 44px; border: 1px solid var(--border); border-radius: 10px; background: var(--bg); color: var(--text); }
 #country-search:focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
-.search-results { position: absolute; z-index: 10; left: 0; right: 0; top: calc(100% + 4px); margin: 0; padding: 4px; list-style: none; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; box-shadow: 0 8px 24px rgba(0,0,0,.15); max-height: 260px; overflow-y: auto; }
+.search-results { position: absolute; z-index: 10; left: 0; right: 0; top: calc(100% + 4px); margin: 0; padding: 4px; list-style: none; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; box-shadow: 0 8px 24px rgba(0,0,0,.15); max-height: min(360px, 55vh); overflow-y: auto; overscroll-behavior: contain; }
 .search-results li { padding: 8px 10px; border-radius: 6px; cursor: pointer; display: flex; align-items: center; gap: 8px; }
 .search-results li[aria-selected="true"], .search-results li:hover { background: var(--bg); }
 .search-results .empty { color: var(--muted); cursor: default; }
@@ -478,3 +478,13 @@ svg.icon-fill { stroke: none; }
 /* Small place dots can be hidden from the Appearance panel. Places you have marked, and the one you have selected,
    keep their dot so they stay visible; the rest can be found with search. */
 :root[data-dots="off"] #map circle.marker:not(.visited):not(.planning):not(.lived):not(.living):not(.selected) { display: none; }
+
+/* Search drop-down: room on the right for the × and the arrow. */
+#country-search { padding-right: 84px; }
+.search-clear, .search-toggle { position: absolute; top: 0; height: 44px; width: 40px; display: grid; place-items: center; padding: 0;
+  border: 0; background: none; color: var(--muted); font: inherit; font-size: 1.3rem; line-height: 1; cursor: pointer; border-radius: 8px; }
+.search-toggle { right: 2px; font-size: 1rem; transition: transform .15s; }
+.search-toggle[aria-expanded="true"] { transform: rotate(180deg); }
+.search-clear { right: 42px; }
+.search-clear:hover, .search-toggle:hover { color: var(--text); }
+.search-clear:focus-visible, .search-toggle:focus-visible { outline: 2px solid var(--primary); outline-offset: -2px; }
