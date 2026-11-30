@@ -96,6 +96,21 @@ var NATIVE_REGION = { "x-Canary Islands": "IC" };
 // Official languages that CLDR lists only as regional. South Africa's constitution names 12, including sign language.
 var OFFICIAL_LANGS = { "710": ["zu", "xh", "af", "en", "nso", "tn", "st", "ts", "ss", "ve", "nr"] };
 var NATIVE = {
+  // Official-language names that Unicode CLDR does not supply.
+  "068": ["Buliwya", "Wuliwya", "Volívia"],
+  "600": ["Paraguái"],
+  "626": ["Timór Lorosa'e"],
+  "882": ["Sāmoa"],
+  "690": ["Sesel"],
+  "598": ["Papua Niugini", "Papua Niu Gini"],
+  "242": ["Viti", "फ़िजी"],
+  "184": ["Kūki 'Āirani"],
+  "570": ["Niuē"],
+  "584": ["Aorōkin M̧ajeļ"],
+  "520": ["Naoero"],
+  "585": ["Belau"],
+  "531": ["Kòrsou"],
+  "096": ["Brunei Darussalam"],
   "260": ["Terres australes et antarctiques françaises"],
   "316": ["Guam", "Guåhån"],
   "334": ["Heard Island and McDonald Islands"],
@@ -104,7 +119,7 @@ var NATIVE = {
   "074": ["Bouvetøya"],
   "x-Azores": ["Açores"],
   "x-Madeira": ["Madeira"],
-  "x-Transnistria": ["Transnistria"],
+  "x-Transnistria": ["Приднестровье", "Придністров'я"],
   "x-Siachen Glacier": ["सियाचिन ग्लेशियर"],
   "x-Ilemi Triangle": ["Ilemi Triangle"],
   "x-Somaliland": ["Soomaaliland", "أرض الصومال"],
