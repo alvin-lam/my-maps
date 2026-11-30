@@ -95,7 +95,8 @@ for (const f of features) {
   } else if (f.properties.flag) p.f = f.properties.flag;
   if (f.properties.note || NOTES[f.key]) p.note = f.properties.note || NOTES[f.key];
   if (ALIAS[f.key]) p.a = ALIAS[f.key];
-  const english = [p.n, regionName("en", NATIVE_REGION[f.key] || p.c2) || ""].map((s) => s.toLowerCase());
+  // Names listed by hand in NATIVE are kept unless they repeat the shown English name.
+  const english = (NATIVE[f.key] ? [p.n] : [p.n, regionName("en", NATIVE_REGION[f.key] || p.c2) || ""]).map((s) => s.toLowerCase());
   const l = (NATIVE[f.key] || nativeNames(NATIVE_REGION[f.key] || p.c2, f.key)).filter((n) => english.indexOf(n.toLowerCase()) === -1);
   if (l.length) p.l = l;
   if (f.properties.tiny) p.tiny = 1;
