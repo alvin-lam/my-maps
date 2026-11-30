@@ -2,9 +2,8 @@
    The app shell, map libraries, font and map data are all served from this site
    and cached on install so the map opens offline.
    Bump VERSION whenever any app shell file changes so visitors get the update. */
-var VERSION = "v70";
+var VERSION = "v71";
 var SHELL = "my-maps-shell-" + VERSION;
-var RUNTIME = "my-maps-runtime";
 var SHELL_FILES = [
   "./",
   "index.html",
@@ -32,7 +31,7 @@ var SHELL_FILES = [
 ];
 
 self.addEventListener("install", function (event) {
-  event.waitUntil(caches.open(SHELL).then(function (cache) { return cache.addAll(SHELL_FILES); }));
+  event.waitUntil(caches.open(SHELL).then(function (cache) { return cache.addAll(SHELL_FILES.map(function (u) { return new Request(u, { cache: "reload" }); })); }));
 });
 
 self.addEventListener("activate", function (event) {
@@ -59,10 +58,10 @@ self.addEventListener("fetch", function (event) {
     event.respondWith(
       fetch(req).then(function (res) {
         // Save each page under its own address, and only good, same-site responses.
-        if (res.ok && res.type === "basic") { var copy = res.clone(); caches.open(SHELL).then(function (c) { c.put(req, copy); }); }
+        if (res.ok && res.type === "basic") { var copy = res.clone(); caches.open(SHELL).then(function (c) { var u = new URL(req.url); c.put(u.origin + u.pathname, copy); }); }
         return res;
       }).catch(function () {
-        return caches.match(req).then(function (hit) { return hit || caches.match("index.html"); });
+        return caches.match(req, { ignoreSearch: true }).then(function (hit) { return hit || caches.match("index.html"); });
       })
     );
     return;

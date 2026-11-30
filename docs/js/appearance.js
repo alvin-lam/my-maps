@@ -293,15 +293,11 @@
       var now = new Date(), tag = r + "-" + (r === "new-years-eve" && now.getMonth() === 0 ? now.getFullYear() - 1 : now.getFullYear()), toast = document.getElementById("app-toast");
       if (toast && get(ACK_KEY) !== tag) {
         setTimeout(function () {
-          if (!toast.hidden) return;
-          toast.replaceChildren();
-          var msg = document.createElement("span"); msg.textContent = byId[r].emoji + " " + byId[r].label + " colors are on."; toast.appendChild(msg);
-          [["Keep", false], ["Use Classic", true]].forEach(function (o) {
-            var b = document.createElement("button"); b.type = "button"; b.className = o[1] ? "btn btn-ghost" : "btn btn-primary"; b.textContent = o[0];
-            b.addEventListener("click", function () { set(ACK_KEY, tag); toast.hidden = true; if (o[1]) choose("classic"); });
-            toast.appendChild(b);
-          });
-          toast.hidden = false;
+          if (!toast.hidden || !window.MyMapsToast) return;
+          window.MyMapsToast(byId[r].emoji + " " + byId[r].label + " colors are on.", [
+            { label: "Keep", primary: true, run: function () { set(ACK_KEY, tag); } },
+            { label: "Use Classic", run: function () { set(ACK_KEY, tag); choose("classic"); } }
+          ]);
         }, 1500);
       }
     }

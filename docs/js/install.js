@@ -83,12 +83,13 @@
   // Ask only after the visitor has spent some time on the page or marked a country.
   var asked = false;
   function maybeAsk() {
-    if (asked || snoozed() || standalone()) return;
+    if (asked || snoozed() || standalone() || !method()) return;
     asked = true; show();
   }
-  setTimeout(maybeAsk, 20000);
+  var askReady = false;
+  setTimeout(function () { askReady = true; maybeAsk(); }, 20000);
   document.addEventListener("click", function (e) {
-    if (e.target.closest && e.target.closest(".status-btn")) setTimeout(maybeAsk, 600);
+    if (e.target.closest && e.target.closest(".status-btn")) setTimeout(function () { askReady = true; maybeAsk(); }, 600);
   });
 
   window.addEventListener("beforeinstallprompt", function (e) {
@@ -96,6 +97,8 @@
     deferred = e;
     syncOpenBtn();
     if (!banner.hidden) fill();
+    // The install event can arrive after the first ask; ask then, if the visitor has been here a while.
+    else if (asked === false && askReady) maybeAsk();
   });
   acceptBtn.addEventListener("click", function () {
     if (!deferred) return;
@@ -112,21 +115,25 @@
   window.addEventListener("resize", function () { if (!banner.hidden) setHeight(); });
   syncOpenBtn();
 
-  // Small status messages at the bottom of the screen.
+  // Small status messages at the bottom of the screen. Every script uses this one helper and its
+  // one timer, so a short message can never hide a newer one that is waiting for a tap.
   var toastTimer;
-  function showToast(text, actionLabel, action) {
+  window.MyMapsToast = function (text, actions, ms) {
     if (!toast) return;
     clearTimeout(toastTimer);
+    if (!text) { toast.hidden = true; return; }
     toast.replaceChildren();
     var span = document.createElement("span"); span.textContent = text; toast.appendChild(span);
-    if (actionLabel) {
-      var b = document.createElement("button"); b.type = "button"; b.className = "btn btn-primary"; b.textContent = actionLabel;
-      b.addEventListener("click", function () { toast.hidden = true; action(); });
+    (actions || []).forEach(function (a) {
+      var b = document.createElement("button"); b.type = "button"; b.className = a.primary ? "btn btn-primary" : "btn btn-ghost"; b.textContent = a.label;
+      b.addEventListener("click", function () { clearTimeout(toastTimer); toast.hidden = true; a.run(); });
       toast.appendChild(b);
-    } else {
-      toastTimer = setTimeout(function () { toast.hidden = true; }, 4000);
-    }
+    });
+    if (!(actions && actions.length) && ms !== 0) toastTimer = setTimeout(function () { toast.hidden = true; }, ms || 4000);
     toast.hidden = false;
+  };
+  function showToast(text, actionLabel, action) {
+    window.MyMapsToast(text, actionLabel ? [{ label: actionLabel, primary: true, run: action }] : null);
   }
   window.addEventListener("offline", function () { showToast("You're offline. Your map still works, and changes are saved on this device."); });
   window.addEventListener("online", function () { showToast("You're back online."); });

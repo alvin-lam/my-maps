@@ -6,7 +6,7 @@
   // Keys that were split into new places or merged into another. A mark saved on the old key moves to each new key that has none.
   var MOVED = { "x-Indian Ocean Ter.": ["162", "166"], "x-Ashmore and Cartier Is.": ["036"] };
   var data = load();
-  var countries = [], byId = {}, selectedId = null;
+  var countries = [], byId = Object.create(null), selectedId = null;
   // A colored status dot. Built with DOM calls (no HTML strings), as the Content Security Policy requires.
   function dot(status) { var i = document.createElement("i"); i.className = "dot dot-" + status; return i; }
   // Numbers, dates and sorting follow the device's language and region settings.
@@ -34,10 +34,10 @@
 
   function load() {
     var v;
-    try { v = JSON.parse(localStorage.getItem(KEY)); } catch (e) { return {}; }
+    try { v = JSON.parse(localStorage.getItem(KEY)); } catch (e) { return null; }
     if (!v || typeof v !== "object" || Array.isArray(v)) return {};
     // Keep only known statuses, so a damaged or hand-edited value never shows as "undefined".
-    Object.keys(v).forEach(function (k) { if (STATUSES.indexOf(v[k]) === -1) delete v[k]; });
+    Object.keys(v).forEach(function (k) { if (STATUSES.indexOf(v[k]) === -1 || k.indexOf("__") === 0) delete v[k]; });
     var moved = false;
     Object.keys(MOVED).forEach(function (old) {
       if (!(old in v)) return;
@@ -52,16 +52,14 @@
     try { localStorage.setItem(KEY, JSON.stringify(data)); }
     catch (e) {
       if (warnedSave) return; warnedSave = true;
-      var t = document.getElementById("app-toast"); if (!t) return;
-      var s = document.createElement("span");
-      s.textContent = "This change couldn't be saved. Your browser's storage may be full or turned off, so the map will reset when you close it.";
-      t.replaceChildren(s); t.hidden = false;
-      setTimeout(function () { t.hidden = true; }, 8000);
+      var s = { textContent: "This change couldn't be saved. Your browser's storage may be full or turned off, so the map will reset when you close it." };
+      if (window.MyMapsToast) window.MyMapsToast(s.textContent, null, 8000);
     }
   }
   // Read the latest saved map before each change, so a change made in another tab or window is kept.
-  function change(fn) { data = load(); fn(); save(); render(); }
-  window.addEventListener("storage", function (e) { if (e.key === KEY || e.key === null) { data = load(); render(); } });
+  // If storage cannot be read, keep the marks already on screen instead of starting over.
+  function change(fn) { data = load() || data; fn(); save(); render(); }
+  window.addEventListener("storage", function (e) { if (e.key === KEY || e.key === null) { data = load() || data; render(); } });
 
   var W = 960, H = 505;
   // Keep marker dots the same size on screen at every zoom level (6 px across), with thinner
@@ -265,7 +263,7 @@
   // Add a Duration element (in milliseconds) to the file's Info section. Any surprise leaves the file as it was.
   function webmDuration(u, ms) {
     function find(id, from, to) {
-      for (var i = from; i < to - id.length; i++) { var ok = true; for (var j = 0; j < id.length; j++) if (u[i + j] !== id[j]) { ok = false; break; } if (ok) return i; }
+      for (var i = from; i <= to - id.length; i++) { var ok = true; for (var j = 0; j < id.length; j++) if (u[i + j] !== id[j]) { ok = false; break; } if (ok) return i; }
       return -1;
     }
     function vint(p) { var len = 1, mask = 0x80; while (len <= 8 && !(u[p] & mask)) { len++; mask >>= 1; } var v = u[p] & (mask - 1); for (var i = 1; i < len; i++) v = v * 256 + u[p + i]; return { len: len, v: v, unknown: v === Math.pow(2, 7 * len) - 1 }; }
@@ -288,12 +286,27 @@
   function recordVideo(L, done, fail) {
     var type = videoType(), m = L.map, dec = window.MyMapsDecor && window.MyMapsDecor.make(W, H);
     if (!type || !dec) { fail(); return; }
-    var base = paintCanvas(L, 1), out = document.createElement("canvas");
-    out.width = base.width; out.height = base.height;
-    var ctx = out.getContext("2d"), stream = out.captureStream(30), chunks = [];
-    var rec = new MediaRecorder(stream, { mimeType: type, videoBitsPerSecond: 6e6 });
+    var base, out, ctx, stream, rec, chunks = [], cancelled = false;
+    try {
+      base = paintCanvas(L, 1); out = document.createElement("canvas");
+      out.width = base.width; out.height = base.height;
+      ctx = out.getContext("2d"); stream = out.captureStream(30);
+      rec = new MediaRecorder(stream, { mimeType: type, videoBitsPerSecond: 6e6 });
+    } catch (e) { fail(); return; }
+    rec.onerror = function () { cancelled = true; try { stream.getTracks().forEach(function (t) { t.stop(); }); } catch (e) {} fail(); };
+    // Browsers pause animation in a hidden tab, which would cut the video short. Stop and say so.
+    function onHide() {
+      if (document.visibilityState !== "hidden" || cancelled) return;
+      cancelled = true; document.removeEventListener("visibilitychange", onHide);
+      try { rec.stop(); } catch (e) {}
+      stream.getTracks().forEach(function (t) { t.stop(); });
+      videoBusy = false; toast("The video stopped because you left the page. Try again and stay on this page until it is ready.");
+    }
+    document.addEventListener("visibilitychange", onHide);
     rec.ondataavailable = function (e) { if (e.data && e.data.size) chunks.push(e.data); };
     rec.onstop = function () {
+      document.removeEventListener("visibilitychange", onHide);
+      if (cancelled) return;
       stream.getTracks().forEach(function (t) { t.stop(); });
       var blob = new Blob(chunks, { type: type.split(";")[0] });
       if (type.indexOf("mp4") > -1) { done(blob, "mp4"); return; }
@@ -305,6 +318,7 @@
     var c = L.c, bandY = L.h - L.band, flow = ctx.createLinearGradient(0, 0, L.w, 0);
     ["visited", "planning", "lived", "living", "visited"].forEach(function (k, i) { flow.addColorStop(i / 4, c[k]); });
     function frame(now) {
+      if (cancelled) return;
       if (start === null) { start = last = now; }
       var t = now - start, dt = Math.min(.05, (now - last) / 1000); last = now;
       ctx.drawImage(base, 0, 0);
@@ -319,18 +333,11 @@
       if (left > 0) videoToast("Making your video… " + left + "s");
       if (t < length) requestAnimationFrame(frame); else rec.stop();
     }
-    rec.start(250);
+    try { rec.start(250); } catch (e) { document.removeEventListener("visibilitychange", onHide); fail(); return; }
     requestAnimationFrame(frame);
   }
-  function videoToast(text, actions) {
-    var t = document.getElementById("app-toast"); if (!t) return;
-    t.replaceChildren(); var s = document.createElement("span"); s.textContent = text; t.appendChild(s);
-    (actions || []).forEach(function (a) {
-      var b = document.createElement("button"); b.type = "button"; b.className = a.primary ? "btn btn-primary" : "btn btn-ghost"; b.textContent = a.label;
-      b.addEventListener("click", function () { t.hidden = true; a.run(); }); t.appendChild(b);
-    });
-    t.hidden = !text;
-  }
+  function videoToast(text, actions) { if (window.MyMapsToast) window.MyMapsToast(text, actions, actions ? undefined : 0); }
+
   // Format menus
   var menus = [];
   function setupMenu(btnId, menuId, run) {
@@ -360,11 +367,7 @@
     "ig-landscape": { w: 1080, h: 566, name: "landscape" },
     "ig-story": { w: 1080, h: 1920, name: "story" }
   };
-  function toast(text) {
-    var t = document.getElementById("app-toast"); if (!t) return;
-    t.replaceChildren(); var s = document.createElement("span"); s.textContent = text; t.appendChild(s); t.hidden = false;
-    clearTimeout(toast.timer); toast.timer = setTimeout(function () { t.hidden = true; }, 3000);
-  }
+  function toast(text) { if (window.MyMapsToast) window.MyMapsToast(text, null, 3000); }
   // Draws a social-ready image: a bold headline with the number of places visited, the map large,
   // the status counts as chips and the site address. Text stays inside each format's safe area
   // (Stories and Reels cover about 250 px at the top and bottom with their own controls).
@@ -509,6 +512,7 @@
   }
   // Hands a finished file to the share sheet on phones, or downloads it elsewhere.
   function deliver(blob, name, label, mime) {
+    if (!blob) { toast("Couldn't make the file. Close other tabs or apps and try again."); return; }
     var file = window.File ? new File([blob], name, { type: mime }) : null;
     var saved = function () { saveBlob(blob, name); toast("Saved a " + label + " for Instagram."); };
     if (file && navigator.canShare && navigator.canShare({ files: [file] })) {
@@ -552,7 +556,7 @@
   var clearBtn = document.getElementById("search-clear"), toggleBtn = document.getElementById("search-toggle");
   function setOpen(open) {
     list.hidden = !open; input.setAttribute("aria-expanded", String(open)); toggleBtn.setAttribute("aria-expanded", String(open));
-    toggleBtn.setAttribute("aria-label", open ? "Hide the list" : "Show all countries");
+    toggleBtn.setAttribute("aria-label", open ? "Hide the list" : "Show all places");
   }
   // Accents and periods are ignored, so "curacao" finds Curaçao and "U.S." finds "US".
   function norm(s) { return s.normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/\./g, "").toLowerCase(); }
@@ -570,7 +574,7 @@
     }
     active = q && matches.length ? 0 : -1;
     list.replaceChildren();
-    if (!matches.length) { var li = document.createElement("li"); li.className = "empty"; li.textContent = "No matching country"; list.appendChild(li); }
+    if (!matches.length) { var li = document.createElement("li"); li.className = "empty"; li.textContent = "No matching place"; list.appendChild(li); }
     matches.forEach(function (c, i) {
       var li = document.createElement("li"); li.id = "opt-" + i; li.setAttribute("role", "option");
       li.appendChild(dot(data[c.key] || "none"));
@@ -589,6 +593,8 @@
       list.appendChild(li);
     });
     highlight(); setOpen(true); list.scrollTop = 0;
+    var live = document.getElementById("search-status");
+    if (live) live.textContent = matches.length ? fmtNum(matches.length) + (matches.length === 1 ? " place" : " places") : "No matching place";
   }
   function highlight() {
     Array.prototype.forEach.call(list.children, function (li, i) { li.setAttribute("aria-selected", String(i === active)); });
@@ -601,13 +607,15 @@
   input.addEventListener("click", function () { if (list.hidden && countries.length) showResults(); });
   // Buttons keep focus in the box (mousedown is cancelled) so the list does not close.
   toggleBtn.addEventListener("mousedown", function (e) { e.preventDefault(); });
-  toggleBtn.addEventListener("click", function () { if (list.hidden) { input.focus(); showResults(); } else setOpen(false); });
+  toggleBtn.addEventListener("click", function () { if (list.hidden) { if (document.activeElement === input) showResults(); else input.focus(); } else setOpen(false); });
   clearBtn.addEventListener("mousedown", function (e) { e.preventDefault(); });
   clearBtn.addEventListener("click", function () { input.value = ""; input.focus(); showResults(); });
   input.addEventListener("keydown", function (e) {
     if (list.hidden) { if (e.key === "ArrowDown" || (e.altKey && e.key === "ArrowDown")) { e.preventDefault(); showResults(); } return; }
     if (e.key === "ArrowDown") { e.preventDefault(); active = Math.min(matches.length - 1, active + 1); highlight(); }
-    else if (e.key === "ArrowUp") { e.preventDefault(); active = Math.max(0, active - 1); highlight(); }
+    else if (e.key === "ArrowUp") { e.preventDefault(); active = active < 0 ? matches.length - 1 : Math.max(0, active - 1); highlight(); }
+    else if (e.key === "Home" && matches.length) { e.preventDefault(); active = 0; highlight(); }
+    else if (e.key === "End" && matches.length) { e.preventDefault(); active = matches.length - 1; highlight(); }
     else if (e.key === "Enter") { e.preventDefault(); pick(active); }
     else if (e.key === "Escape") { e.preventDefault(); if (input.value) { input.value = ""; showResults(); } else setOpen(false); }
   });

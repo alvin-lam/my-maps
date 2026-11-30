@@ -233,7 +233,6 @@ body.has-install-banner { padding-bottom: var(--install-banner-height, 140px); }
 .search-results li > * { flex: none; }
 .search-results .r-en { flex: 0 1 auto; min-width: 0; }
 .search-results .r-local { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); }
-.search-results .r-sep { color: var(--border); }
 .stats { display: flex; flex-wrap: wrap; gap: 8px 18px; margin-bottom: 12px; font-size: .95rem; }
 .stat { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); }
 .stat b { color: var(--text); }
@@ -293,14 +292,14 @@ body.has-install-banner { padding-bottom: var(--install-banner-height, 140px); }
   :root[data-scheme="daylight"]:not([data-theme="light"]) { --primary: #5aa2f0; --bg: #0f141b; --surface: #171d26; --sea: #142233; --land: #3a4250; --land-hover: #556072; --border: #2c3340; --visited: #2fc27e; --planning: #ffb933; --lived: #9a79f0; --living: #ff5c76; }
   :root[data-scheme="midnight"]:not([data-theme="light"]) { --primary: #7aa2ff; --bg: #070b16; --surface: #0e1424; --border: #1f2a44; --text: #e6ebf7; --muted: #8c98b5; --sea: #0b1428; --land: #26324d; --land-hover: #34436a; --visited: #2ee6a6; --planning: #ffc94d; --lived: #b18cff; --living: #ff6b8b; }
 }
-:root[data-scheme="spring"] { --primary: #2f8f5b; --bg: #f6faf3; --sea: #e6f3f7; --visited: #3f9e5f; --planning: #e9a23b; --lived: #9b6cc4; --living: #e5738f; }
+:root[data-scheme="spring"] { --primary: #26794c; --bg: #f6faf3; --sea: #e6f3f7; --visited: #3f9e5f; --planning: #e9a23b; --lived: #9b6cc4; --living: #e5738f; }
 :root[data-scheme="summer"] { --primary: #0f7f9e; --bg: #fbf8ef; --sea: #dff3f8; --visited: #12a4a0; --planning: #f6b416; --lived: #f0743e; --living: #c2306b; }
 :root[data-scheme="autumn"] { --primary: #b5541c; --bg: #faf5ee; --sea: #eef0ee; --visited: #c8681d; --planning: #d9a21b; --lived: #7d2f3a; --living: #4f6d8f; }
 :root[data-scheme="winter"] { --primary: #2d6cb5; --bg: #f3f7fb; --sea: #e3edf8; --visited: #2f7fc4; --planning: #c9a227; --lived: #5b4fb0; --living: #1a9e8f; }
 :root[data-scheme="lunar-new-year"] { --primary: #c8102e; --bg: #fdf6ee; --sea: #f7ece4; --visited: #d6262f; --planning: #e0a11b; --lived: #1f8a70; --living: #7b3fa0; }
 :root[data-scheme="pride"] { --primary: #7b3fbf; --bg: #fbf8fd; --sea: #eef0fb; --visited: #e53935; --planning: #fb8c00; --lived: #43a047; --living: #1e88e5; }
 :root[data-scheme="independence-day"] { --primary: #1c3f94; --bg: #f6f8fc; --sea: #e5ecf8; --visited: #b22234; --planning: #c9a227; --lived: #2a2f6e; --living: #4f9fe0; }
-:root[data-scheme="halloween"] { --primary: #d9600f; --bg: #f8f4ef; --sea: #ece7f1; --visited: #ef7a1a; --planning: #7a3fb0; --lived: #3f9e3a; --living: #c22f2f; }
+:root[data-scheme="halloween"] { --primary: #b04a08; --bg: #f8f4ef; --sea: #ece7f1; --visited: #ef7a1a; --planning: #7a3fb0; --lived: #3f9e3a; --living: #c22f2f; }
 :root[data-scheme="christmas"] { --primary: #b3202a; --bg: #fbf7f2; --sea: #eaf1ee; --visited: #1f7a3e; --planning: #d4a017; --lived: #d6333d; --living: #5b7fa6; }
 :root[data-scheme="spring"][data-theme="dark"] { --primary: #78b694; --bg: #121a14; --surface: #1e2520; --sea: #15211c; --visited: #62af7c; --planning: #edb35e; --lived: #ad86cf; --living: #ea8ca3; }
 :root[data-scheme="summer"][data-theme="dark"] { --primary: #63acc0; --bg: #0f1a1f; --surface: #1b252a; --sea: #10232b; --visited: #3db4b1; --planning: #f8c240; --lived: #f38d61; --living: #cd5586; }
@@ -415,7 +414,7 @@ body.has-install-banner { padding-bottom: var(--install-banner-height, 140px); }
 :root[data-mapstyle="vintage"] #map .country.lived { fill: color-mix(in srgb, var(--lived) 75%, #8b6b3d); }
 :root[data-mapstyle="vintage"] #map .country.living { fill: color-mix(in srgb, var(--living) 75%, #8b6b3d); }
 :root[data-mapstyle="vintage"] .map-wrap { background-image: radial-gradient(ellipse at center, transparent 55%, rgba(120, 90, 40, .18)); }
-@media (prefers-reduced-motion: reduce) { #map .country { transition: none; } }
+@media (prefers-reduced-motion: reduce) { #map .country, .search-toggle { transition: none; } }
 
 /* Status counts: one even row on phones, wrapping when the numbers grow; two rows on the narrowest screens */
 @media (max-width: 600px) { .stats { justify-content: space-between; gap: 8px 12px; font-size: .9rem; } }
@@ -491,3 +490,12 @@ svg.icon-fill { stroke: none; }
 
 /* Search results: flag pinned to the right edge. */
 .search-results .r-flag { margin-left: auto; padding-left: 8px; }
+
+/* Readable text on primary-colored buttons: dark text in dark mode, where every scheme's accent is light. */
+:root[data-theme="dark"] { --primary-text: #10131a; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --primary-text: #10131a; } }
+/* Light Spring and Halloween accents darkened slightly so white button text reads clearly. */
+/* Placed before the dark rules would be ideal; instead these apply only when the page is light. */
+:root[data-scheme="spring"][data-theme="light"] { --primary: #26794c; }
+:root[data-scheme="halloween"][data-theme="light"] { --primary: #b04a08; }
+@media (prefers-color-scheme: light) { :root[data-scheme="spring"]:not([data-theme="dark"]) { --primary: #26794c; } :root[data-scheme="halloween"]:not([data-theme="dark"]) { --primary: #b04a08; } }
