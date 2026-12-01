@@ -177,7 +177,7 @@ The page's search and sharing details live in the `<head>` of `docs/index.html`:
 
 | Item | Value |
 |---|---|
-| Page title | My Maps \| All Trips Considered |
+| Page title | My Maps by All Trips Considered |
 | Description | Free travel map. Mark the countries, continents and states you have visited, plan to visit or lived in, then share your map. Works offline. |
 | Social title (Open Graph, X) | My Maps: Free Travel Map of Countries, Continents and States |
 | Preview image | `docs/assets/og-image.png`, 1200 × 630, with alt text |
