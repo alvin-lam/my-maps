@@ -326,8 +326,8 @@
   var mapPath = null, aInput = $("rg-area"), aList = $("rg-area-results"), aClear = $("rg-area-clear"), aToggle = $("rg-area-toggle"), aMatches = [], aActive = -1;
   function areaReady() {
     var kind = index[current].t.toLowerCase(), one = kind.replace(/ies$/, "y").replace(/(sh|ch|x|ss)es$/, "$1").replace(/s$/, "");
-    aInput.placeholder = "Find " + (/^[aeiou]/.test(one) ? "an " : "a ") + one + " in " + places[current].n + "…";
-    $("rg-area-label").textContent = "Search for " + (/^[aeiou]/.test(one) ? "an " : "a ") + one + " in " + places[current].n;
+    aInput.placeholder = "Find " + (/^[aeiou]/.test(one) ? "an " : "a ") + one + "…";
+    $("rg-area-label").textContent = "Search for " + (/^[aeiou]/.test(one) ? "an " : "a ") + one;
     aToggle.dataset.kind = kind; aInput.value = ""; aClear.hidden = true; aInput.disabled = false;
   }
   function aSetOpen(o) {
