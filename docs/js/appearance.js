@@ -154,9 +154,15 @@
   // The live map's decoration runs for as long as the holiday lasts. It draws only while someone can see it:
   // it pauses when the tab is in the background, the World tab is not open, or the map is scrolled off screen,
   // and it starts over at the new size when the window is resized. Turning decorations off removes it.
-  var decorRun = 0, decorObserver = null, decorOnScreen = true;
+  var decorRun = 0, decorObserver = null, decorOnScreen = true, decorWrap = null;
+  // The decoration plays over whichever map is showing: World, Region or Country. Only one runs at a time.
+  var MAP_WRAPS = ["map-wrap", "wr-wrap", "rg-wrap"];
+  function shownWrap() {
+    for (var i = 0; i < MAP_WRAPS.length; i++) { var w = document.getElementById(MAP_WRAPS[i]); if (w && w.offsetParent !== null) return w; }
+    return document.getElementById("map-wrap");
+  }
   function decorate() {
-    var wrap = document.getElementById("map-wrap");
+    var wrap = shownWrap(); decorWrap = wrap;
     var old = document.getElementById("decor-canvas"); if (old) old.remove();
     decorRun++;
     if (decorObserver) { decorObserver.disconnect(); decorObserver = null; }
@@ -198,8 +204,13 @@
     var id = setInterval(function () { if (run !== decorRun) { clearInterval(id); return; } if (wrap.clientWidth) { clearInterval(id); decorate(); } }, 1000);
   }
   document.addEventListener("visibilitychange", function () { resumeDecor(); });
-  // Switching back to the World tab or closing the appearance panel can reveal the map again.
-  document.addEventListener("click", function () { setTimeout(function () { resumeDecor(); }, 0); });
+  // Switching tabs moves the decoration to the map now showing; closing the appearance panel can reveal it again.
+  function followTab() {
+    var w = shownWrap();
+    if (w !== decorWrap && (document.getElementById("decor-canvas") || decorWrap)) decorate(); else resumeDecor();
+  }
+  document.addEventListener("click", function () { setTimeout(followTab, 0); });
+  document.addEventListener("keydown", function (e) { if (/^Arrow|^Home$|^End$/.test(e.key) && e.target && e.target.getAttribute && e.target.getAttribute("role") === "tab") setTimeout(followTab, 0); });
   var resizeTimer;
   window.addEventListener("resize", function () {
     clearTimeout(resizeTimer);
