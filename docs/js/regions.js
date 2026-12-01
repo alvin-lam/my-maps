@@ -73,7 +73,7 @@
   }
   window.addEventListener("storage", function (e) {
     if (e.key === KEY || e.key === null) { data = load() || data; render(); }
-    if (e.key === WORLD_KEY && index) fillPicker();
+    if (e.key === WORLD_KEY && index && places) fillPicker();
   });
 
   // ---- Country picker: a searchable drop-down that works like the World tab's search ----
@@ -138,9 +138,9 @@
     else input.removeAttribute("aria-activedescendant");
   }
   function pick(i) { var k = matches[i]; if (!k) return; setOpen(false); open(k); input.blur(); }
-  input.addEventListener("input", function () { if (index) showResults(); });
-  input.addEventListener("focus", function () { if (index) { input.select(); showResults(); } });
-  input.addEventListener("click", function () { if (list.hidden && index) showResults(); });
+  input.addEventListener("input", function () { if (index && places) showResults(); });
+  input.addEventListener("focus", function () { if (index && places) { input.select(); showResults(); } });
+  input.addEventListener("click", function () { if (list.hidden && index && places) showResults(); });
   input.addEventListener("blur", function () { setOpen(false); showCurrent(); });
   toggleBtn.addEventListener("mousedown", function (e) { e.preventDefault(); });
   toggleBtn.addEventListener("click", function () { if (list.hidden) { if (document.activeElement === input) showResults(); else input.focus(); } else setOpen(false); });
@@ -169,7 +169,11 @@
       open(first);
     }).catch(failed);
   }
-  function failed() { $("rg-loading").hidden = false; $("rg-loading").textContent = "Couldn't load this map. Check your connection and try again."; }
+  function failed() {
+    $("rg-loading").hidden = false;
+    // Each country's map is saved for offline use the first time it is opened.
+    $("rg-loading").textContent = navigator.onLine === false ? "This country's map isn't saved for offline use yet. Open it once while online." : "Couldn't load this map. Check your connection and try again.";
+  }
 
   // ---- Map ----
   var W = 960, H = 640;
@@ -227,7 +231,7 @@
     $("rg-loading").textContent = "Loading map…"; $("rg-loading").hidden = false;
     g.selectAll("path").remove(); pathsSel = null; regions = []; byId = Object.create(null);
     render();
-    fetch("data/regions/" + key + ".json").then(function (r) { if (!r.ok) throw new Error(); return r.json(); }).then(function (topo) {
+    fetch("data/regions/" + encodeURIComponent(key) + ".json").then(function (r) { if (!r.ok) throw new Error(); return r.json(); }).then(function (topo) {
       if (token !== loadToken) return;
       var fc = topojson.feature(topo, topo.objects.regions);
       fc.features.forEach(function (f) { rewind(f); byId[f.id] = f; });
@@ -299,7 +303,7 @@
       else { var ul = document.createElement("ul"); names.forEach(function (t) { var li = document.createElement("li"); li.textContent = t; ul.appendChild(li); }); col.appendChild(ul); }
       grid.appendChild(col);
     });
-    $("rg-reset").disabled = !Object.keys(m).length;
+    $("rg-reset").disabled = !Object.keys(m).some(known);
     if (selectedId) {
       document.querySelectorAll(".rg-status-btn").forEach(function (b) { b.setAttribute("aria-checked", String(m[selectedId] === b.dataset.status)); });
       $("rg-chooser-clear").disabled = !m[selectedId];
@@ -340,7 +344,7 @@
   });
 
   // ---- Link from the World map's chooser ----
-  var wanted = null;
+  var wanted = null, kindsIndex = null;
   window.MyMapsRegions = {
     // Opens the Country tab on a place, if it has a map of its regions.
     open: function (key) {
@@ -350,8 +354,10 @@
       window.scrollTo({ top: panels.countries.getBoundingClientRect().top + window.scrollY - 12, behavior: "smooth" });
     },
     kinds: function (cb) {
+      // Kept apart from the Country tab's own list, which also needs places.json before it can be used.
       if (index) return cb(index);
-      fetch("data/regions/index.json").then(function (r) { return r.json(); }).then(function (i) { if (!index) index = i; cb(index); }).catch(function () {});
+      if (kindsIndex) return cb(kindsIndex);
+      fetch("data/regions/index.json").then(function (r) { return r.json(); }).then(function (i) { kindsIndex = i; cb(i); }).catch(function () {});
     }
   };
 

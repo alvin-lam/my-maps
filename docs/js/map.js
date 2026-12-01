@@ -251,7 +251,9 @@
       unit: ["place", "places"], lead: "I've been to", empty: "My travel map"
     };
   }
+  function notReady(S) { if (S.ready) return false; toast("The map is still loading. Try again in a moment."); return true; }
   function exportList(fmt, S) {
+    if (notReady(S)) return;
     var groups = S.groups, out, type;
     if (fmt === "json") {
       var obj = {}; groups.forEach(function (g) { obj[g.s] = g.items; });
@@ -528,7 +530,7 @@
   // Saved at 1200 × 630, the most common size for wide images and link previews.
   var DOWNLOAD = { w: 1080, h: 567, name: "landscape" }, DOWNLOAD_SCALE = 1200 / 1080;
   function downloadImage(fmt, S) {
-    if (!S.ready) return;
+    if (notReady(S)) return;
     var L = imageLayout(DOWNLOAD, S);
     if (fmt === "svg") { saveBlob(paintSvg(L, S), S.image + ".svg"); return; }
     var jpg = fmt === "jpg";
@@ -544,7 +546,7 @@
     } else saved();
   }
   function shareInstagram(key, S) {
-    if (!S.ready) return;
+    if (notReady(S)) return;
     var size = IG[key], dims = size.w + " × " + size.h;
     if (window.MyMapsDecor && window.MyMapsDecor.active() && videoType()) {
       if (videoBusy) return; videoBusy = true;

@@ -180,7 +180,7 @@
   function isBeen(s) { return s === "visited" || s === "lived" || s === "living"; }
   // What Export, Download and Share use for this tab (see worldSource in map.js).
   function source() {
-    var keys = (current ? current.k : features ? features.map(function (f) { return f.id; }) : []).filter(function (k) { return byKey[k]; }).sort(function (a, b) { return byName(places[a].n, places[b].n); });
+    var keys = (current ? current.k : features ? features.map(function (f) { return f.id; }) : []).filter(function (k) { return byKey[k] && places[k]; }).sort(function (a, b) { return byName(places[a].n, places[b].n); });
     if (!current) return {
       ready: !!pathsSel, W: W, H: H, projection: wproj,
       shapes: features ? features.map(function (f) { return { f: f, s: data[f.id], t: name(f.id) }; }) : [],
@@ -233,7 +233,7 @@
       return "country" + (circle ? " marker" : "") + (data[d.id] ? " " + data[d.id] : "") + (d.id === selectedId ? " selected" : "") + (!current && hoverCont && c === hoverCont ? " hl" : "");
     });
     var where = current ? current.n : "the world";
-    var keys = (current ? current.k : features.map(function (f) { return f.id; })).filter(function (k) { return byKey[k]; }).sort(function (a, b) { return byName(places[a].n, places[b].n); });
+    var keys = (current ? current.k : features.map(function (f) { return f.id; })).filter(function (k) { return byKey[k] && places[k]; }).sort(function (a, b) { return byName(places[a].n, places[b].n); });
     STATUSES.forEach(function (s) { $("wr-count-" + s).textContent = fmtNum(keys.filter(function (k) { return data[k] === s; }).length); });
     var been = keys.filter(function (k) { return data[k] === "visited" || data[k] === "lived" || data[k] === "living"; }).length;
     $("wr-total").textContent = fmtNum(been) + " of " + fmtNum(keys.length) + " places in " + where + " visited or lived in" + (current ? "" : ". Tap a continent to zoom in.");
