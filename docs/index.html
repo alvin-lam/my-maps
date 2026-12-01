@@ -55,6 +55,7 @@
     "featureList": [
       "Mark countries as Visited, Planning, Lived or Living",
       "Search more than 250 countries, territories and disputed areas",
+      "Mark states, provinces and regions in more than 200 countries",
       "Download your map as JPG, PNG or SVG",
       "Share Instagram-ready images in Square, Portrait, Landscape and Story shapes, or a holiday video when decorations are on",
       "Export your list as CSV, JSON or TXT",
@@ -184,10 +185,15 @@
     <header class="page-header">
       <p class="brand"><a href="https://alltripsconsidered.com" target="_blank" rel="noopener">All Trips Considered</a></p>
       <h1 id="page-title" tabindex="-1">My Maps <span id="title-emoji">🌍</span></h1>
-      <p class="lede">Tap a country or search for it, then mark it as Visited, Planning, Lived or Living.</p>
+      <p class="lede" id="lede">Tap a country or search for it, then mark it as Visited, Planning, Lived or Living.</p>
     </header>
 
-    <section class="card">
+    <div class="tabs" role="tablist" aria-label="Maps">
+      <button type="button" role="tab" id="tab-world" aria-controls="panel-world" aria-selected="true">World</button>
+      <button type="button" role="tab" id="tab-countries" aria-controls="panel-countries" aria-selected="false" tabindex="-1">Countries</button>
+    </div>
+
+    <section class="card" id="panel-world" role="tabpanel" aria-labelledby="tab-world">
       <div class="search-wrap">
         <label for="country-search" class="visually-hidden">Search for a place</label>
         <input id="country-search" type="text" placeholder="Search or choose a place…" autocomplete="off" spellcheck="false"
@@ -204,7 +210,7 @@
         <span class="stat"><i class="dot dot-living"></i>Living <b id="count-living">0</b></span>
       </div>
       <div class="map-wrap" id="map-wrap">
-        <svg id="map" role="img" aria-label="World map"></svg>
+        <svg id="map" class="map-svg" role="img" aria-label="World map"></svg>
         <p class="map-loading" id="map-loading">Loading map…</p>
         <div class="map-zoom">
           <button type="button" class="zoom-btn" id="zoom-in" aria-label="Zoom in">+</button>
@@ -224,7 +230,10 @@
           <button type="button" class="status-btn" data-status="lived" role="radio"><i class="dot dot-lived"></i>Lived</button>
           <button type="button" class="status-btn" data-status="living" role="radio"><i class="dot dot-living"></i>Living</button>
         </div>
-        <button type="button" class="btn btn-ghost clear-btn" id="chooser-clear">Clear</button>
+        <div class="chooser-actions">
+          <button type="button" class="btn btn-ghost clear-btn" id="chooser-clear">Clear</button>
+          <button type="button" class="btn btn-ghost clear-btn" id="chooser-regions" hidden>See its regions ›</button>
+        </div>
       </div>
       <details class="lists" id="lists">
         <summary>My countries</summary>
@@ -258,6 +267,51 @@
           </div>
         </div>
       </div>
+    </section>
+
+    <section class="card" id="panel-countries" role="tabpanel" aria-labelledby="tab-countries" hidden>
+      <div class="rg-pick">
+        <label for="rg-country">Country</label>
+        <select id="rg-country"></select>
+      </div>
+      <div class="stats" id="rg-stats">
+        <span class="stat"><i class="dot dot-visited"></i>Visited <b id="rg-count-visited">0</b></span>
+        <span class="stat"><i class="dot dot-planning"></i>Planning <b id="rg-count-planning">0</b></span>
+        <span class="stat"><i class="dot dot-lived"></i>Lived <b id="rg-count-lived">0</b></span>
+        <span class="stat"><i class="dot dot-living"></i>Living <b id="rg-count-living">0</b></span>
+      </div>
+      <p class="rg-total" id="rg-total"></p>
+      <div class="map-wrap" id="rg-wrap">
+        <svg id="rg-map" class="map-svg" role="img" aria-label="Country map"></svg>
+        <p class="map-loading" id="rg-loading">Loading map…</p>
+        <div class="map-zoom">
+          <button type="button" class="zoom-btn" id="rg-zoom-in" aria-label="Zoom in">+</button>
+          <button type="button" class="zoom-btn" id="rg-zoom-out" aria-label="Zoom out">−</button>
+          <button type="button" class="zoom-btn" id="rg-zoom-reset" aria-label="Reset zoom">⟲</button>
+        </div>
+      </div>
+      <div class="chooser" id="rg-chooser" hidden>
+        <div class="chooser-head">
+          <h2 id="rg-chooser-name">Region</h2>
+          <button type="button" class="chooser-close" id="rg-chooser-close" aria-label="Close">×</button>
+        </div>
+        <p class="chooser-note" id="rg-chooser-note" hidden></p>
+        <div class="chooser-options" role="radiogroup" aria-labelledby="rg-chooser-name">
+          <button type="button" class="rg-status-btn" data-status="visited" role="radio"><i class="dot dot-visited"></i>Visited</button>
+          <button type="button" class="rg-status-btn" data-status="planning" role="radio"><i class="dot dot-planning"></i>Planning</button>
+          <button type="button" class="rg-status-btn" data-status="lived" role="radio"><i class="dot dot-lived"></i>Lived</button>
+          <button type="button" class="rg-status-btn" data-status="living" role="radio"><i class="dot dot-living"></i>Living</button>
+        </div>
+        <button type="button" class="btn btn-ghost clear-btn" id="rg-chooser-clear">Clear</button>
+      </div>
+      <details class="lists" id="rg-lists">
+        <summary id="rg-lists-title">My regions</summary>
+        <div class="lists-grid" id="rg-lists-grid"></div>
+      </details>
+      <div class="card-footer">
+        <button type="button" class="btn btn-ghost" id="rg-reset">Reset this country</button>
+      </div>
+      <p class="hint">State and province borders come from Natural Earth and are approximate.</p>
     </section>
 
     <footer class="disclaimer">
@@ -302,5 +356,6 @@
 <script src="vendor/d3-7.9.0.min.js"></script>
 <script src="vendor/topojson-client-3.1.0.min.js"></script>
 <script src="js/map.js"></script>
+<script src="js/regions.js"></script>
 </body>
 </html>

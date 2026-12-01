@@ -2,9 +2,10 @@
   "name": "my-maps-build",
   "private": true,
   "type": "module",
-  "description": "Builds data/world.json and data/places.json from Natural Earth map data.",
+  "description": "Builds the map data in docs/data from Natural Earth map data.",
   "scripts": {
-    "build": "node build-map.mjs"
+    "build": "node build-map.mjs",
+    "build:regions": "node build-regions.mjs"
   },
   "devDependencies": {
     "cldr-core": "49.0.0",

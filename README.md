@@ -16,6 +16,14 @@ Live site: https://mymaps.alltripsconsidered.com/
 - **Small places:** Islands and microstates too small to see get a dot that can be tapped and takes the status color.
 - **Counts and lists:** See totals for each status and a full list under "My countries".
 
+### World and Countries tabs
+
+- **World:** The world map, with every country, territory and disputed area.
+- **Countries:** Pick a country, then mark its states, provinces or regions with the same four statuses. 215 places have region maps. The list opens with the country you looked at last, or the one you live in. Countries already on your maps are listed first.
+- **Shortcut:** When you select a country on the World map, a "See its states" button opens its map. The button names the country's regions, such as provinces or prefectures.
+- **Saving:** Region marks are saved in this browser under `my-maps-regions`, separately from the world marks. "Reset this country" clears one country only. Download, Share and Export cover the World map only.
+- **Map fit:** Each map is fitted to the country's main area. Far-off small islands stay on the map and can be reached by zooming out of frame. The United States uses an inset layout for Alaska and Hawaii.
+
 ### Places on the map
 
 - **Territories:** Overseas territories are separate from their home country, such as French Guiana, the Canary Islands, the Azores, Svalbard and the Caribbean Netherlands.
@@ -77,6 +85,8 @@ docs/js/install.js                      Install banner, offline and update messa
 docs/js/back-to-top.js                  Back to top button
 docs/data/world.json                    Map shapes, built by scripts/build-map.mjs
 docs/data/places.json                   Names, codes, flags and notes for each place
+docs/data/regions/                      One region map per country, plus index.json, built by scripts/build-regions.mjs
+docs/js/regions.js                      World and Countries tabs, and the Countries map
 docs/assets/icon.png                    Site icon
 docs/assets/icon-192.png                App icon, small
 docs/assets/icon-512.png                App icon, large
@@ -95,6 +105,7 @@ docs/sitemap.xml                        Page list for search engines
 docs/CNAME                              Custom domain for GitHub Pages
 README.md                               This file
 scripts/build-map.mjs                   Builds docs/data/world.json and docs/data/places.json
+scripts/build-regions.mjs               Builds docs/data/regions/ from Natural Earth states and provinces
 scripts/rules.mjs                       Territory splits, tiny places, full names, other names and notes
 scripts/source/disputed.json            Disputed and occupied area outlines
 scripts/package.json                    Build tools for the map data
@@ -133,6 +144,8 @@ npm run build
 ```
 
 The build writes `docs/data/world.json` and `docs/data/places.json`. Set `KEEP` to change how much border detail is kept, for example `KEEP=0.5 npm run build`. The default is `0.35`.
+
+Then run `npm run build:regions` to rebuild the Countries tab maps in `docs/data/regions/`. On its first run it downloads the Natural Earth 1:10m states and provinces file (about 40 MB) into `scripts/source/`, which Git ignores.
 
 ### Adding a status
 
@@ -222,7 +235,7 @@ GitHub Pages publishes the `/docs` folder of the `prod` branch (**Settings > Pag
   - [D3](https://d3js.org) 7.9.0 for the map projection and zoom.
   - [TopoJSON Client](https://github.com/topojson/topojson-client) 3.1.0 for reading the map shapes.
 - **Country names in other languages:** [Unicode CLDR](https://cldr.unicode.org) 49, under the Unicode License (`docs/vendor/licenses/unicode-cldr.txt`).
-- **Map data:** Country borders come from [World Atlas](https://github.com/topojson/world-atlas) 2.0.2, and disputed area outlines come from [Natural Earth](https://www.naturalearthdata.com). Both are in the public domain.
+- **Map data:** Country borders come from [World Atlas](https://github.com/topojson/world-atlas) 2.0.2, and disputed area outlines and state and province borders come from [Natural Earth](https://www.naturalearthdata.com) 5.1.2. Both are in the public domain.
 
 <p align="center">
   <img src="docs/assets/icon-512.png" alt="My Maps app icon" width="96" height="96">

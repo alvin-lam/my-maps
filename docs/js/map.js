@@ -158,6 +158,7 @@
     var note = document.getElementById("chooser-note");
     note.textContent = byId[id].properties.note || ""; note.hidden = !byId[id].properties.note;
     chooser.hidden = false;
+    document.dispatchEvent(new CustomEvent("mymaps:select", { detail: id }));
     if (zoomTo) {
       var b = path.bounds(byId[id]), dx = b[1][0] - b[0][0], dy = b[1][1] - b[0][1];
       var k = Math.max(1, Math.min(8, 0.5 / Math.max(dx / W, dy / H)));

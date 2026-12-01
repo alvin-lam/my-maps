@@ -240,15 +240,15 @@ body.has-install-banner { padding-bottom: var(--install-banner-height, 140px); }
 .dot-visited { background: var(--visited); } .dot-planning { background: var(--planning); } .dot-lived { background: var(--lived); } .dot-living { background: var(--living); } .dot-none { background: var(--land); }
 .map-wrap { position: relative; background: var(--sea); border: 1px solid var(--border); border-radius: 10px; overflow: hidden; aspect-ratio: 1.9 / 1; touch-action: pan-x pan-y; }
 .map-wrap.zoomed { touch-action: none; }
-#map { display: block; width: 100%; height: 100%; cursor: grab; }
-#map .country { fill: var(--land); stroke: var(--surface); stroke-width: .5; vector-effect: non-scaling-stroke; cursor: pointer; transition: fill .15s; }
-#map .country:hover { fill: var(--land-hover); }
-#map .country.visited { fill: var(--visited); } #map .country.planning { fill: var(--planning); } #map .country.lived { fill: var(--lived); } #map .country.living { fill: var(--living); }
-#map .country.selected { stroke: var(--text); stroke-width: 1.5; }
+.map-svg { display: block; width: 100%; height: 100%; cursor: grab; }
+.map-svg .country { fill: var(--land); stroke: var(--surface); stroke-width: .5; vector-effect: non-scaling-stroke; cursor: pointer; transition: fill .15s; }
+.map-svg .country:hover { fill: var(--land-hover); }
+.map-svg .country.visited { fill: var(--visited); } .map-svg .country.planning { fill: var(--planning); } .map-svg .country.lived { fill: var(--lived); } .map-svg .country.living { fill: var(--living); }
+.map-svg .country.selected { stroke: var(--text); stroke-width: 1.5; }
 .chooser-note { margin: -4px 0 12px; color: var(--muted); font-size: .9rem; }
-#map .country.marker { stroke: var(--muted); stroke-width: 1; }
-#map .country.marker.selected { stroke: var(--text); stroke-width: 2; }
-#map .country:focus { outline: none; } #map .country:focus-visible { stroke: var(--primary); stroke-width: 2; }
+.map-svg .country.marker { stroke: var(--muted); stroke-width: 1; }
+.map-svg .country.marker.selected { stroke: var(--text); stroke-width: 2; }
+.map-svg .country:focus { outline: none; } .map-svg .country:focus-visible { stroke: var(--primary); stroke-width: 2; }
 .map-loading { position: absolute; inset: 0; display: grid; place-items: center; margin: 0; color: var(--muted); }
 .map-zoom { position: absolute; z-index: 3; right: 8px; bottom: 8px; display: flex; flex-direction: column; gap: 4px; }
 .zoom-btn { width: 34px; height: 34px; font: inherit; font-size: 1.1rem; line-height: 1; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: var(--text); cursor: pointer; }
@@ -258,13 +258,13 @@ body.has-install-banner { padding-bottom: var(--install-banner-height, 140px); }
 .chooser-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
 .chooser-close { flex-shrink: 0; width: 36px; height: 36px; border: 0; background: transparent; color: var(--muted); font-size: 1.5rem; cursor: pointer; border-radius: 8px; }
 .chooser-options { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
-.status-btn { font: inherit; font-weight: 600; display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 8px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: var(--text); cursor: pointer; }
-.status-btn[aria-checked="true"][data-status="visited"] { border-color: var(--visited); box-shadow: inset 0 0 0 1px var(--visited); }
-.status-btn[aria-checked="true"][data-status="planning"] { border-color: var(--planning); box-shadow: inset 0 0 0 1px var(--planning); }
-.status-btn[aria-checked="true"][data-status="lived"] { border-color: var(--lived); box-shadow: inset 0 0 0 1px var(--lived); }
-.status-btn[aria-checked="true"][data-status="living"] { border-color: var(--living); box-shadow: inset 0 0 0 1px var(--living); }
+:is(.status-btn, .rg-status-btn) { font: inherit; font-weight: 600; display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 8px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: var(--text); cursor: pointer; }
+:is(.status-btn, .rg-status-btn)[aria-checked="true"][data-status="visited"] { border-color: var(--visited); box-shadow: inset 0 0 0 1px var(--visited); }
+:is(.status-btn, .rg-status-btn)[aria-checked="true"][data-status="planning"] { border-color: var(--planning); box-shadow: inset 0 0 0 1px var(--planning); }
+:is(.status-btn, .rg-status-btn)[aria-checked="true"][data-status="lived"] { border-color: var(--lived); box-shadow: inset 0 0 0 1px var(--lived); }
+:is(.status-btn, .rg-status-btn)[aria-checked="true"][data-status="living"] { border-color: var(--living); box-shadow: inset 0 0 0 1px var(--living); }
 @media (max-width: 480px) { .chooser-options { grid-template-columns: repeat(2, 1fr); } }
-.status-btn:focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
+:is(.status-btn, .rg-status-btn):focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
 .clear-btn { margin-top: 10px; width: 100%; }
 .lists { margin-top: 16px; }
 .lists summary { cursor: pointer; font-weight: 600; }
@@ -395,12 +395,12 @@ body.has-install-banner { padding-bottom: var(--install-banner-height, 140px); }
 .decor-canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 2; }
 
 /* Map style: Outline gives marked places a light tint and a strong colored border. */
-:root[data-mapstyle="outline"] #map .country.visited { fill: color-mix(in srgb, var(--visited) 28%, var(--land)); stroke: var(--visited); stroke-width: 2; }
-:root[data-mapstyle="outline"] #map .country.planning { fill: color-mix(in srgb, var(--planning) 28%, var(--land)); stroke: var(--planning); stroke-width: 2; }
-:root[data-mapstyle="outline"] #map .country.lived { fill: color-mix(in srgb, var(--lived) 28%, var(--land)); stroke: var(--lived); stroke-width: 2; }
-:root[data-mapstyle="outline"] #map .country.living { fill: color-mix(in srgb, var(--living) 28%, var(--land)); stroke: var(--living); stroke-width: 2; }
-:root[data-mapstyle="outline"] #map circle.country.visited, :root[data-mapstyle="outline"] #map circle.country.planning,
-:root[data-mapstyle="outline"] #map circle.country.lived, :root[data-mapstyle="outline"] #map circle.country.living { stroke-width: 1.5; }
+:root[data-mapstyle="outline"] .map-svg .country.visited { fill: color-mix(in srgb, var(--visited) 28%, var(--land)); stroke: var(--visited); stroke-width: 2; }
+:root[data-mapstyle="outline"] .map-svg .country.planning { fill: color-mix(in srgb, var(--planning) 28%, var(--land)); stroke: var(--planning); stroke-width: 2; }
+:root[data-mapstyle="outline"] .map-svg .country.lived { fill: color-mix(in srgb, var(--lived) 28%, var(--land)); stroke: var(--lived); stroke-width: 2; }
+:root[data-mapstyle="outline"] .map-svg .country.living { fill: color-mix(in srgb, var(--living) 28%, var(--land)); stroke: var(--living); stroke-width: 2; }
+:root[data-mapstyle="outline"] .map-svg circle.country.visited, :root[data-mapstyle="outline"] .map-svg circle.country.planning,
+:root[data-mapstyle="outline"] .map-svg circle.country.lived, :root[data-mapstyle="outline"] .map-svg circle.country.living { stroke-width: 1.5; }
 
 /* Map style: Vintage gives the map a parchment look and softens the status colors. */
 :root[data-mapstyle="vintage"] { --sea: #e8dcc0 !important; --land: #d6c39c !important; --land-hover: #c4ad80 !important; --bg: #f4ecdc !important; --surface: #fbf6ea !important; --border: #dccdaa !important; }
@@ -408,13 +408,13 @@ body.has-install-banner { padding-bottom: var(--install-banner-height, 140px); }
 @media (prefers-color-scheme: dark) {
   :root[data-mapstyle="vintage"]:not([data-theme="light"]) { --sea: #2a2318 !important; --land: #4a3f2c !important; --land-hover: #5c4f37 !important; --bg: #1a150e !important; --surface: #231c13 !important; --border: #3a3022 !important; }
 }
-:root[data-mapstyle="vintage"] #map .country { stroke: #b49a6a; }
-:root[data-mapstyle="vintage"] #map .country.visited { fill: color-mix(in srgb, var(--visited) 75%, #8b6b3d); }
-:root[data-mapstyle="vintage"] #map .country.planning { fill: color-mix(in srgb, var(--planning) 75%, #8b6b3d); }
-:root[data-mapstyle="vintage"] #map .country.lived { fill: color-mix(in srgb, var(--lived) 75%, #8b6b3d); }
-:root[data-mapstyle="vintage"] #map .country.living { fill: color-mix(in srgb, var(--living) 75%, #8b6b3d); }
+:root[data-mapstyle="vintage"] .map-svg .country { stroke: #b49a6a; }
+:root[data-mapstyle="vintage"] .map-svg .country.visited { fill: color-mix(in srgb, var(--visited) 75%, #8b6b3d); }
+:root[data-mapstyle="vintage"] .map-svg .country.planning { fill: color-mix(in srgb, var(--planning) 75%, #8b6b3d); }
+:root[data-mapstyle="vintage"] .map-svg .country.lived { fill: color-mix(in srgb, var(--lived) 75%, #8b6b3d); }
+:root[data-mapstyle="vintage"] .map-svg .country.living { fill: color-mix(in srgb, var(--living) 75%, #8b6b3d); }
 :root[data-mapstyle="vintage"] .map-wrap { background-image: radial-gradient(ellipse at center, transparent 55%, rgba(120, 90, 40, .18)); }
-@media (prefers-reduced-motion: reduce) { #map .country, .search-toggle { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .map-svg .country, .search-toggle { transition: none; } }
 
 /* Status counts: one even row on phones, wrapping when the numbers grow; two rows on the narrowest screens */
 @media (max-width: 600px) { .stats { justify-content: space-between; gap: 8px 12px; font-size: .9rem; } }
@@ -472,11 +472,11 @@ body.has-install-banner { padding-bottom: var(--install-banner-height, 140px); }
 .noscript-note { padding: 16px; text-align: center; }
 svg.icon-fill { stroke: none; }
 /* Phones: thinner outlines on the small-place dots so they do not crowd the map. */
-@media (max-width: 600px) { #map .country.marker { stroke-width: .6; } #map .country.marker.selected { stroke-width: 1.5; } }
+@media (max-width: 600px) { .map-svg .country.marker { stroke-width: .6; } .map-svg .country.marker.selected { stroke-width: 1.5; } }
 
 /* Small place dots can be hidden from the Appearance panel. Places you have marked, and the one you have selected,
    keep their dot so they stay visible; the rest can be found with search. */
-:root[data-dots="off"] #map circle.marker:not(.visited):not(.planning):not(.lived):not(.living):not(.selected) { display: none; }
+:root[data-dots="off"] .map-svg circle.marker:not(.visited):not(.planning):not(.lived):not(.living):not(.selected) { display: none; }
 
 /* Search drop-down: room on the right for the × and the arrow. */
 #country-search { padding-right: 84px; }
@@ -499,3 +499,17 @@ svg.icon-fill { stroke: none; }
 :root[data-scheme="spring"][data-theme="light"] { --primary: #26794c; }
 :root[data-scheme="halloween"][data-theme="light"] { --primary: #b04a08; }
 @media (prefers-color-scheme: light) { :root[data-scheme="spring"]:not([data-theme="dark"]) { --primary: #26794c; } :root[data-scheme="halloween"]:not([data-theme="dark"]) { --primary: #b04a08; } }
+
+/* World and Countries tabs */
+.tabs { display: flex; justify-content: center; gap: 4px; margin: -8px auto 16px; padding: 4px; width: fit-content; background: var(--surface); border: 1px solid var(--border); border-radius: 999px; }
+.tabs [role="tab"] { font: inherit; font-weight: 600; min-height: 40px; padding: 6px 22px; border: 0; border-radius: 999px; background: transparent; color: var(--muted); cursor: pointer; }
+.tabs [role="tab"]:hover { color: var(--text); }
+.tabs [role="tab"][aria-selected="true"] { background: var(--primary); color: var(--primary-text); }
+.tabs [role="tab"]:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.rg-pick { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+.rg-pick label { font-weight: 600; }
+.rg-pick select { flex: 1; min-width: 0; min-height: 44px; font: inherit; padding: 8px 10px; border: 1px solid var(--border); border-radius: 10px; background: var(--bg); color: var(--text); }
+.rg-pick select:focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
+.rg-total { margin: -4px 0 10px; color: var(--muted); font-size: .9rem; }
+.chooser-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: space-between; }
+.chooser-actions .clear-btn { flex: 1 1 160px; width: auto; }

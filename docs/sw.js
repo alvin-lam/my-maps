@@ -2,7 +2,7 @@
    The app shell, map libraries, font and map data are all served from this site
    and cached on install so the map opens offline.
    Bump VERSION whenever any app shell file changes so visitors get the update. */
-var VERSION = "v72";
+var VERSION = "v73";
 var SHELL = "my-maps-shell-" + VERSION;
 var SHELL_FILES = [
   "./",
@@ -15,6 +15,8 @@ var SHELL_FILES = [
   "js/appearance.js",
   "js/back-to-top.js",
   "js/map.js",
+  "js/regions.js",
+  "data/regions/index.json",
   "vendor/d3-7.9.0.min.js",
   "vendor/topojson-client-3.1.0.min.js",
   "assets/fonts/instrument-serif-v5-latin.woff2",
