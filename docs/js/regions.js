@@ -326,7 +326,7 @@
   var mapPath = null, aInput = $("rg-area"), aList = $("rg-area-results"), aClear = $("rg-area-clear"), aToggle = $("rg-area-toggle"), aMatches = [], aActive = -1;
   function areaReady() {
     var kind = index[current].t.toLowerCase(), one = kind.replace(/ies$/, "y").replace(/(sh|ch|x|ss)es$/, "$1").replace(/s$/, "");
-    aInput.placeholder = "Search or choose a " + one + " in " + places[current].n + "…";
+    aInput.placeholder = "Find a " + one + " in " + places[current].n + "…";
     $("rg-area-label").textContent = "Search for a " + one + " in " + places[current].n;
     aToggle.dataset.kind = kind; aInput.value = ""; aClear.hidden = true; aInput.disabled = false;
   }

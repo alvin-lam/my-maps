@@ -291,7 +291,7 @@
   // ---- Region picker: a searchable drop-down like the World search ----
   var input = $("wr-search"), list = $("wr-results"), clearBtn = $("wr-clear"), toggleBtn = $("wr-toggle"), matches = [], active = -1;
   function showCurrent() { input.value = current ? current.n : ""; clearBtn.hidden = true; }
-  $("wr-search").placeholder = "Search or choose a continent…";
+  $("wr-search").placeholder = "Find a continent…";
   function setOpen(o) {
     list.hidden = !o; input.setAttribute("aria-expanded", String(o)); toggleBtn.setAttribute("aria-expanded", String(o));
     toggleBtn.setAttribute("aria-label", o ? "Hide the list" : "Show all continents");
