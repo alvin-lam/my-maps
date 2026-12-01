@@ -2,11 +2,11 @@
    The app shell, map libraries, font and map data are all served from this site
    and cached on install so the map opens offline.
    Bump VERSION whenever any app shell file changes so visitors get the update. */
-var VERSION = "v86";
+var VERSION = "v87";
 var SHELL = "my-maps-shell-" + VERSION;
 // The Country tab's maps (about 5 MB in all) live in their own cache, so a shell update does not
 // download them again. Bump REGIONS_VERSION only when docs/data/regions/ is rebuilt.
-var REGIONS_VERSION = "r1";
+var REGIONS_VERSION = "r2";
 var REGIONS = "my-maps-regions-" + REGIONS_VERSION;
 var SHELL_FILES = [
   "./",

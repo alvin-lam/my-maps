@@ -41,6 +41,7 @@ function placeOf(region) {
 
 const groups = new Map();
 for (const r of admin1) {
+  if (!r.properties.name_en && !r.properties.name) continue; // empty placeholders in Natural Earth, with no area
   const key = placeOf(r);
   if (!key) continue;
   if (!groups.has(key)) groups.set(key, []);
@@ -59,16 +60,79 @@ function kind(list) {
   return top && top[1] / list.length >= 0.6 ? plural(top[0][0].toUpperCase() + top[0].slice(1)) : "Regions";
 }
 
+// Small countries: Natural Earth draws them with few points, and some of its divisions are out of date
+// (Luxembourg shows 3 old districts instead of 12 cantons). Where geoBoundaries (www.geoboundaries.org)
+// has at least as many first-level divisions, its sharper, more current shapes are used instead.
+// Downloads are kept in scripts/source/geoboundaries/ (ignored by Git) and reused on later builds.
+const SMALL_KM2 = 50000, EARTH_KM2 = 6371 * 6371;
+const KIND = { LUX: "Cantons" }; // where geoBoundaries' divisions differ in kind from Natural Earth's
+const GB = new URL("./source/geoboundaries/", import.meta.url);
+mkdirSync(GB, { recursive: true });
+async function cached(name, url) {
+  const f = new URL(name, GB);
+  if (existsSync(f)) return JSON.parse(readFileSync(f));
+  const r = await fetch(url);
+  if (!r.ok) throw new Error(url + " " + r.status);
+  const text = await r.text(); writeFileSync(f, text); return JSON.parse(text);
+}
+// Tidies geoBoundaries names: no ALL CAPS, no repeated "Canton", and a few spellings fixed.
+const GB_NAMES = { "Saint Lawerence": "San Lawrenz", "Sant Julia de Loria": "Sant Julià de Lòria" };
+function tidy(n) {
+  n = String(n).trim();
+  if (n === n.toUpperCase()) n = n.toLowerCase().replace(/(^|[\s-])\S/g, (c) => c.toUpperCase());
+  n = n.replace(/^Canton /, "");
+  return GB_NAMES[n] || n;
+}
+const rewind = (polys) => polys.map((p) => (d3.geoArea({ type: "Polygon", coordinates: p }) > 2 * Math.PI ? p.map((r) => r.slice().reverse()) : p));
+const sharper = new Map(), credits = [];
+for (const s of shapes) {
+  const p = places[s.key];
+  if (!p || !p.c3 || p.note || d3.geoArea(s.f) * EARTH_KM2 > SMALL_KM2) continue;
+  // Only places that are a whole country, not a territory split off one.
+  if (Object.keys(places).filter((k) => places[k].c3 === p.c3).length > 1) continue;
+  try {
+    const meta = await cached(p.c3 + ".meta.json", "https://www.geoboundaries.org/api/current/gbOpen/" + p.c3 + "/ADM1/");
+    const ne = (groups.get(s.key) || []).length;
+    if (!(Number(meta.admUnitCount) >= Math.max(2, ne))) continue;
+    // Only licenses that let the site publish the result with a credit line: public domain, CC0, CC BY and ODbL.
+    // Share-alike and other custom licenses are skipped, and those countries keep Natural Earth's shapes.
+    if (!/^(Public Domain|CC0|Creative Commons Attribution [0-9]|Creative Commons Attribution 4\.0|Open Data Commons Open Database)/i.test(meta.boundaryLicense) || /ShareAlike/i.test(meta.boundaryLicense)) continue;
+    const gj = await cached(p.c3 + ".geojson", meta.simplifiedGeometryGeoJSON);
+    const feats = gj.features.filter((f) => f.geometry).map((f, i) => {
+      const g = f.geometry, polys = rewind(g.type === "Polygon" ? [g.coordinates] : g.coordinates);
+      const id = "gb-" + (f.properties.shapeISO || f.properties.shapeName || i).toString().replace(/\s+/g, "-");
+      return { type: "Feature", id, properties: { n: tidy(f.properties.shapeName) }, geometry: { type: "MultiPolygon", coordinates: polys } };
+    });
+    if (feats.length < 2) continue;
+    sharper.set(s.key, { feats, kind: KIND[p.c3] });
+    credits.push(p.n + " (" + meta.boundaryLicense + ", " + (meta.boundarySource || "geoBoundaries") + ")");
+  } catch (e) { console.warn("geoBoundaries skipped for " + p.n + ": " + e.message); }
+}
+for (const key of sharper.keys()) if (!groups.has(key)) groups.set(key, []);
+
+// Official names where Natural Earth's are wrong or out of date, keyed by Natural Earth's adm1_code.
+// Hong Kong: the 18 District Council districts, as named by the Hong Kong government.
+const FIX = {
+  "HKG-5153": ["Central and Western", "中西區"], "HKG-5154": ["Wan Chai", "灣仔區"], "HKG-5155": ["Eastern", "東區"],
+  "HKG-5156": ["Southern", "南區"], "HKG-5157": ["Yau Tsim Mong", "油尖旺區"], "HKG-5159": ["Sham Shui Po", "深水埗區"],
+  "HKG-5158": ["Kowloon City", "九龍城區"], "HKG-5160": ["Wong Tai Sin", "黃大仙區"], "HKG-5161": ["Kwun Tong", "觀塘區"],
+  "HKG-5164": ["Kwai Tsing", "葵青區"], "HKG-5165": ["Tsuen Wan", "荃灣區"], "HKG-5166": ["Tuen Mun", "屯門區"],
+  "HKG-5167": ["Yuen Long", "元朗區"], "HKG-5168": ["North", "北區"], "HKG-5169": ["Tai Po", "大埔區"],
+  "HKG-5163": ["Sha Tin", "沙田區"], "HKG-5162": ["Sai Kung", "西貢區"], "HKG-5170": ["Islands", "離島區"]
+};
+const KIND_BY_KEY = { "344": "Districts" };
+
 const OUT = new URL("../docs/data/regions/", import.meta.url);
 rmSync(OUT, { recursive: true, force: true }); mkdirSync(OUT, { recursive: true });
 const index = {};
 let total = 0;
 for (const [key, list] of groups) {
-  if (list.length < 2) continue;
+  const gb = sharper.get(key);
+  if (!gb && list.length < 2) continue;
   const seen = new Set();
-  const fc = { type: "FeatureCollection", features: list.filter((r) => !seen.has(r.properties.adm1_code) && seen.add(r.properties.adm1_code)).map((r) => {
-    const p = r.properties, n = p.name_en || p.name, props = { n };
-    if (p.name && p.name !== n) props.l = p.name;
+  const fc = gb ? { type: "FeatureCollection", features: gb.feats } : { type: "FeatureCollection", features: list.filter((r) => !seen.has(r.properties.adm1_code) && seen.add(r.properties.adm1_code)).map((r) => {
+    const p = r.properties, fix = FIX[p.adm1_code], n = fix ? fix[0] : p.name_en || p.name, props = { n };
+    if (fix) props.l = fix[1]; else if (p.name && p.name !== n) props.l = p.name;
     return { type: "Feature", id: p.adm1_code, properties: props, geometry: r.geometry };
   }) };
   let topo = topology({ regions: fc });
@@ -79,7 +143,9 @@ for (const [key, list] of groups) {
   const s = JSON.stringify(topo);
   writeFileSync(new URL(key + ".json", OUT), s);
   total += Buffer.byteLength(s);
-  index[key] = { c: fc.features.length, t: kind(list) };
+  index[key] = { c: fc.features.length, t: KIND_BY_KEY[key] || (gb && gb.kind) || (list.length ? kind(list) : "Regions") };
 }
 writeFileSync(new URL("index.json", OUT), JSON.stringify(index));
+writeFileSync(new URL("../docs/data/regions/SOURCES.txt", import.meta.url), "Region maps: Natural Earth 1:10m Admin 1 (public domain), except these small countries, which use geoBoundaries (www.geoboundaries.org; Runfola et al. 2020, PLOS ONE 15(4): e0231866) under the license shown. The files for countries marked ODbL are available under the Open Database License 1.0.\n" + credits.sort().map((c) => "- " + c).join("\n") + "\n");
+console.log(`${sharper.size} small countries from geoBoundaries`);
 console.log(`${Object.keys(index).length} places with regions, ${(total / 1024 / 1024).toFixed(1)} MB in all`);
