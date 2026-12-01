@@ -513,3 +513,8 @@ svg.icon-fill { stroke: none; }
 .chooser-actions .clear-btn { flex: 1 1 160px; width: auto; }
 /* Region tab: countries outside the chosen region are drawn faintly for context and cannot be tapped. */
 .map-svg .ctx { fill: var(--land); opacity: .35; stroke: var(--surface); stroke-width: .5; vector-effect: non-scaling-stroke; pointer-events: none; }
+.map-svg .ctx-live { pointer-events: auto; cursor: zoom-in; }
+.map-svg .ctx-live:hover { opacity: .6; }
+.map-svg .ctx-dot { display: none; }
+.map-svg .country.hl:not(.visited):not(.planning):not(.lived):not(.living) { fill: var(--land-hover); }
+#wr-map .country:not(.selected) { cursor: pointer; }

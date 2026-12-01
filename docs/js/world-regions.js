@@ -50,28 +50,28 @@
     if (g.type === "Polygon") g.coordinates = fix(g.coordinates); else if (g.type === "MultiPolygon") g.coordinates = g.coordinates.map(fix);
     return f;
   }
+  var contOf = Object.create(null), hoverCont = null;
   function start() {
     Promise.all(["data/world-regions.json", "data/world.json", "data/places.json"].map(function (u) { return fetch(u).then(function (r) { return r.json(); }); }))
       .then(function (res) {
         groups = res[0]; places = res[2];
+        groups.forEach(function (r) { r.k.forEach(function (k) { if (!contOf[k]) contOf[k] = r; }); });
         features = topojson.feature(res[1], res[1].objects.places).features;
         features.forEach(function (f) { rewind(f); byKey[f.id] = f; });
+        draw();
+        // A link from elsewhere (or the last visit) can name a continent; otherwise start with the whole world.
         var saved = get(PICK_KEY), first = groups.filter(function (r) { return r.id === saved; })[0];
-        if (!first) {
-          // Start with the continent of the country lived in now, else Europe.
-          var home = Object.keys(data).filter(function (k) { return data[k] === "living"; })[0];
-          first = (home && groups.filter(function (r) { return r.k.indexOf(home) !== -1; })[0]) || groups.filter(function (r) { return r.id === "150"; })[0] || groups[0];
-        }
-        open(first);
+        if (first) open(first, false); else overview(false);
       })
       .catch(function () { $("wr-loading").textContent = "Couldn't load this map. Check your connection and try again."; });
   }
 
-  // ---- Map ----
-  var W = 960, H = 600;
-  var svg = d3.select("#wr-map"), wrap = $("wr-wrap"), ctxG = svg.append("g"), g = svg.append("g"), pathsSel = null, inRegion = null;
+  // ---- Map: the whole world, zoomed to a continent when one is chosen ----
+  var W = 960, H = 505, EW = 960, EH = 600;
+  var svg = d3.select("#wr-map"), wrap = $("wr-wrap"), g = svg.append("g"), pathsSel = null, inRegion = null;
   var tip = document.createElement("div"); tip.className = "map-tip"; tip.hidden = true; document.body.appendChild(tip);
   svg.attr("viewBox", "0 0 " + W + " " + H).attr("preserveAspectRatio", "xMidYMid meet");
+  var wproj = d3.geoNaturalEarth1(), wpath = d3.geoPath(wproj), small = [];
   function markerR(k) { var w = svg.node().getBoundingClientRect().width || W; return 3 * (W / w) / k; }
   var zoom = d3.zoom().scaleExtent([1, 24]).translateExtent([[0, 0], [W, H]]).extent([[0, 0], [W, H]])
     .filter(function (e) {
@@ -79,15 +79,46 @@
       return (!e.ctrlKey || e.type === "wheel") && !e.button;
     })
     .on("zoom", function (e) {
-      ctxG.attr("transform", e.transform); g.attr("transform", e.transform);
+      g.attr("transform", e.transform);
       wrap.classList.toggle("zoomed", e.transform.k > 1);
       g.selectAll("circle").attr("r", markerR(e.transform.k));
     });
   svg.call(zoom).on("dblclick.zoom", null);
   $("wr-zoom-in").addEventListener("click", function () { svg.transition().call(zoom.scaleBy, 1.6); });
   $("wr-zoom-out").addEventListener("click", function () { svg.transition().call(zoom.scaleBy, 1 / 1.6); });
-  $("wr-zoom-reset").addEventListener("click", function () { svg.transition().call(zoom.transform, d3.zoomIdentity); });
+  // ⟲ goes back to the whole world.
+  $("wr-zoom-reset").addEventListener("click", function () { overview(true); });
 
+  function draw() {
+    wproj.fitExtent([[6, 6], [W - 6, H - 6]], { type: "FeatureCollection", features: features });
+    g.selectAll("path").data(features).join("path").attr("d", wpath).attr("tabindex", 0).attr("role", "button")
+      .attr("aria-label", function (d) { return places[d.id] ? places[d.id].n : d.id; });
+    small = features.filter(function (d) { return wpath.area(d) < 8; }).map(function (d) {
+      var bb = wpath.bounds(d), c = bb[1][0] - bb[0][0] > W / 2 ? wproj(d3.geoCentroid(d)) : wpath.centroid(d);
+      return { d: d, c: c };
+    }).filter(function (m) { return m.c && isFinite(m.c[0]) && isFinite(m.c[1]); });
+    g.selectAll("circle").data(small.map(function (m) { return m.d; })).join("circle").attr("aria-hidden", "true").attr("r", markerR(1))
+      .attr("cx", function (d, i) { return small[i].c[0]; }).attr("cy", function (d, i) { return small[i].c[1]; });
+    pathsSel = g.selectAll("path, circle")
+      .on("click", function (e, d) { tap(d.id); })
+      .on("keydown", function (e, d) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); tap(d.id); } })
+      .on("mousemove", function (e, d) {
+        var c = contOf[d.id], zoomedIn = current && c === current;
+        if (!zoomedIn && c !== hoverCont) { hoverCont = c; render(); }
+        tip.textContent = zoomedIn ? name(d.id) + (data[d.id] ? " · " + LABEL[data[d.id]] : "") + (places[d.id] && places[d.id].note ? " · " + places[d.id].note : "")
+          : (c ? c.n + " · tap to zoom in" : name(d.id));
+        tip.hidden = false; placeTip(e);
+      })
+      .on("mouseleave", function () { tip.hidden = true; if (hoverCont) { hoverCont = null; render(); } });
+    $("wr-loading").hidden = true;
+  }
+  // A tap on the whole-world view, or on another continent, zooms to that continent.
+  // A tap on a country in the continent in view opens its chooser.
+  function tap(id) {
+    var c = contOf[id];
+    if (current && c === current) choose(id);
+    else if (c) open(c, true);
+  }
   // Fit the view to the region's main area: its large parts, plus small ones near the largest.
   function fitShape(list) {
     var parts = [];
@@ -103,39 +134,43 @@
     var fc = { type: "FeatureCollection", features: keep.map(function (p) { return { type: "Feature", geometry: p.poly }; }) };
     return { fc: fc, center: d3.geoCentroid(fc) };
   }
-  function open(r) {
-    current = r; set(PICK_KEY, r.id); showCurrent(); closeChooser(true);
-    inRegion = Object.create(null); r.k.forEach(function (k) { inRegion[k] = true; });
-    var list = features.filter(function (f) { return inRegion[f.id]; });
-    var fit, center;
+  function fitOf(r, list) {
     if (BOX[r.id]) {
       var b = BOX[r.id];
-      fit = { type: "MultiPoint", coordinates: [b[0], [b[1][0], b[0][1]], b[1], [b[0][0], b[1][1]], [(b[0][0] + b[1][0]) / 2, b[1][1]], [(b[0][0] + b[1][0]) / 2, b[0][1]]] };
-      center = [(b[0][0] + b[1][0]) / 2, (b[0][1] + b[1][1]) / 2];
-    } else { var s = fitShape(list); fit = s.fc; center = s.center; }
-    var bb = d3.geoBounds(fit), lat0 = Math.max(-75, bb[0][1]), lat1 = Math.min(80, bb[1][1]);
+      return { fc: { type: "MultiPoint", coordinates: [b[0], [b[1][0], b[0][1]], b[1], [b[0][0], b[1][1]], [(b[0][0] + b[1][0]) / 2, b[1][1]], [(b[0][0] + b[1][0]) / 2, b[0][1]]] },
+        center: [(b[0][0] + b[1][0]) / 2, (b[0][1] + b[1][1]) / 2] };
+    }
+    return fitShape(list);
+  }
+  function overview(animate) {
+    current = null; set(PICK_KEY, ""); showCurrent(); closeChooser(true); view = null;
+    svg.attr("aria-label", "World map. Tap a continent to zoom in.");
+    (animate ? svg.transition().duration(750) : svg).call(zoom.transform, d3.zoomIdentity);
+    render();
+  }
+  function open(r, animate) {
+    current = r; set(PICK_KEY, r.id); showCurrent(); closeChooser(true); hoverCont = null; tip.hidden = true;
+    inRegion = Object.create(null); r.k.forEach(function (k) { inRegion[k] = true; });
+    var list = features.filter(function (f) { return inRegion[f.id]; }), fit = fitOf(r, list);
+    // Zoom the world map to the continent. Parts that cross the 180° line are skipped, since they stretch across the whole map.
+    var x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    // Oceania's islands spread across the 180° line, so it uses its main area; Europe uses its box; the rest use every country whole.
+    var shapes = fit.fc.type === "MultiPoint" ? [fit.fc] : r.id === "009" ? fit.fc.features : list;
+    shapes.forEach(function (f) {
+      var bb = wpath.bounds(f); if (!isFinite(bb[0][0]) || bb[1][0] - bb[0][0] > W / 2) return;
+      x0 = Math.min(x0, bb[0][0]); y0 = Math.min(y0, bb[0][1]); x1 = Math.max(x1, bb[1][0]); y1 = Math.max(y1, bb[1][1]);
+    });
+    var k = Math.max(1, Math.min(24, 0.92 / Math.max((x1 - x0) / W, (y1 - y0) / H)));
+    var t = d3.zoomIdentity.translate(W / 2, H / 2).scale(k).translate(-(x0 + x1) / 2, -(y0 + y1) / 2);
+    (animate ? svg.transition().duration(750) : svg).call(zoom.transform, t);
+    // Downloads and shares get their own projection, fitted to the continent.
+    var bb = d3.geoBounds(fit.fc), lat0 = Math.max(-75, bb[0][1]), lat1 = Math.min(80, bb[1][1]);
     var projection = (Math.abs(lat0 + lat1) < 10 ? d3.geoEquirectangular() : d3.geoConicEqualArea().parallels([lat0 + (lat1 - lat0) / 6, lat1 - (lat1 - lat0) / 6]))
-      .rotate([-center[0], 0]).fitExtent([[12, 12], [W - 12, H - 12]], fit);
+      .rotate([-fit.center[0], 0]).fitExtent([[12, 12], [EW - 12, EH - 12]], fit.fc);
     var path = d3.geoPath(projection);
-    view = { projection: projection, list: list, others: features.filter(function (f) { return !inRegion[f.id]; }) };
-    svg.call(zoom.transform, d3.zoomIdentity);
+    view = { projection: projection, list: list, others: features.filter(function (f) { return !inRegion[f.id]; }),
+      small: list.filter(function (d) { return path.area(d) < 8; }).map(function (d) { return { d: d, c: path.centroid(d) }; }).filter(function (m) { return isFinite(m.c[0]) && isFinite(m.c[1]); }) };
     svg.attr("aria-label", "Map of " + r.n);
-    // Neighbors for context, drawn only where they fall near the view.
-    ctxG.selectAll("path").data(features.filter(function (f) { return !inRegion[f.id]; })).join("path").attr("class", "ctx").attr("d", path).attr("aria-hidden", "true");
-    g.selectAll("path, circle").remove();
-    var shapes = g.selectAll("path").data(list).join("path").attr("d", path);
-    var small = list.filter(function (d) { return path.area(d) < 8; }).map(function (d) { return { d: d, c: path.centroid(d) }; })
-      .filter(function (m) { return isFinite(m.c[0]) && isFinite(m.c[1]); });
-    view.small = small;
-    g.selectAll("circle").data(small.map(function (m) { return m.d; })).join("circle").attr("aria-hidden", "true").attr("r", markerR(1))
-      .attr("cx", function (d, i) { return small[i].c[0]; }).attr("cy", function (d, i) { return small[i].c[1]; });
-    shapes.attr("tabindex", 0).attr("role", "button").attr("aria-label", function (d) { return places[d.id] ? places[d.id].n : d.id; });
-    pathsSel = g.selectAll("path, circle")
-      .on("click", function (e, d) { choose(d.id); })
-      .on("keydown", function (e, d) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); choose(d.id); } })
-      .on("mousemove", function (e, d) { tip.textContent = name(d.id) + (data[d.id] ? " · " + LABEL[data[d.id]] : "") + (places[d.id] && places[d.id].note ? " · " + places[d.id].note : ""); tip.hidden = false; placeTip(e); })
-      .on("mouseleave", function () { tip.hidden = true; });
-    $("wr-loading").hidden = true;
     render();
   }
   var view = null;
@@ -143,9 +178,22 @@
   function isBeen(s) { return s === "visited" || s === "lived" || s === "living"; }
   // What Export, Download and Share use for this tab (see worldSource in map.js).
   function source() {
-    var keys = current ? current.k.filter(function (k) { return byKey[k]; }).sort(function (a, b) { return byName(places[a].n, places[b].n); }) : [];
+    var keys = (current ? current.k : features ? features.map(function (f) { return f.id; }) : []).filter(function (k) { return byKey[k]; }).sort(function (a, b) { return byName(places[a].n, places[b].n); });
+    if (!current) return {
+      ready: !!pathsSel, W: W, H: H, projection: wproj,
+      shapes: features ? features.map(function (f) { return { f: f, s: data[f.id], t: name(f.id) }; }) : [],
+      dots: small.map(function (m) { return { c: m.c, s: data[m.d.id], t: name(m.d.id) }; }), ctx: [],
+      groups: STATUSES.map(function (s) {
+        var ks = keys.filter(function (k) { return data[k] === s; });
+        return { s: s, names: ks.map(name), items: ks.map(function (k) { var p = places[k]; return { name: p.n, alpha2: p.c2 || "", alpha3: p.c3 || "", flag: p.f || "" }; }) };
+      }),
+      title: "My Countries", file: "my-countries", image: "my-maps",
+      csv: [["Country", "name"], ["Alpha-2", "alpha2"], ["Alpha-3", "alpha3"], ["Flag", "flag"]],
+      been: keys.filter(function (k) { return isBeen(data[k]); }).length,
+      unit: ["place", "places"], lead: "I've been to", empty: "My travel map"
+    };
     return {
-      ready: !!(view && pathsSel), W: W, H: H, projection: view && view.projection,
+      ready: !!(view && pathsSel), W: EW, H: EH, projection: view && view.projection,
       shapes: view ? view.list.map(function (f) { return { f: f, s: data[f.id], t: name(f.id) }; }) : [],
       dots: view ? view.small.map(function (m) { return { c: m.c, s: data[m.d.id], t: name(m.d.id) }; }) : [],
       ctx: view ? view.others.map(function (f) { return { f: f }; }) : [],
@@ -161,11 +209,10 @@
   }
   if (window.MyMapsOutput) window.MyMapsOutput.setup("wr", source);
   $("wr-reset").addEventListener("click", function () {
-    if (!current) return;
-    var marked = current.k.filter(function (k) { return data[k]; });
-    if (!marked.length) return;
-    if (!confirm("Clear all countries in " + current.n + " from your map? This also clears them on the World map.")) return;
-    change(function () { current.k.forEach(function (k) { delete data[k]; }); });
+    var ks = current ? current.k : Object.keys(data);
+    if (!ks.some(function (k) { return data[k]; })) return;
+    if (!confirm(current ? "Clear all countries in " + current.n + " from your map? This also clears them on the World map." : "Clear all countries from your map?")) return;
+    change(function () { ks.forEach(function (k) { delete data[k]; }); });
   });
   function name(k) { var p = places[k] || { n: k }; return p.n + (p.f ? " " + p.f : ""); }
   function placeTip(e) {
@@ -175,13 +222,20 @@
     tip.style.left = Math.max(8, x) + "px"; tip.style.top = Math.max(8, y) + "px";
   }
   function render() {
-    if (!current || !places) return;
-    if (pathsSel) pathsSel.attr("class", function (d) { return "country" + (this.tagName === "circle" ? " marker" : "") + (data[d.id] ? " " + data[d.id] : "") + (d.id === selectedId ? " selected" : ""); });
-    var keys = current.k.filter(function (k) { return byKey[k]; }).sort(function (a, b) { return byName(places[a].n, places[b].n); });
+    if (!places || !features) return;
+    // In a continent, its countries can be marked and the rest are faint (a tap on one zooms to its continent).
+    // On the whole world, every country shows its status, and the continent under the pointer is highlighted.
+    if (pathsSel) pathsSel.attr("class", function (d) {
+      var circle = this.tagName === "circle", c = contOf[d.id];
+      if (current && c !== current) return "ctx ctx-live" + (circle ? " ctx-dot" : "");
+      return "country" + (circle ? " marker" : "") + (data[d.id] ? " " + data[d.id] : "") + (d.id === selectedId ? " selected" : "") + (!current && hoverCont && c === hoverCont ? " hl" : "");
+    });
+    var where = current ? current.n : "the world";
+    var keys = (current ? current.k : features.map(function (f) { return f.id; })).filter(function (k) { return byKey[k]; }).sort(function (a, b) { return byName(places[a].n, places[b].n); });
     STATUSES.forEach(function (s) { $("wr-count-" + s).textContent = fmtNum(keys.filter(function (k) { return data[k] === s; }).length); });
     var been = keys.filter(function (k) { return data[k] === "visited" || data[k] === "lived" || data[k] === "living"; }).length;
-    $("wr-total").textContent = fmtNum(been) + " of " + fmtNum(keys.length) + " places in " + current.n + " visited or lived in";
-    $("wr-lists-title").textContent = "My places in " + current.n;
+    $("wr-total").textContent = fmtNum(been) + " of " + fmtNum(keys.length) + " places in " + where + " visited or lived in" + (current ? "" : ". Tap a continent to zoom in.");
+    $("wr-lists-title").textContent = "My places in " + where;
     var grid = $("wr-lists-grid"); grid.replaceChildren();
     STATUSES.forEach(function (s) {
       var col = document.createElement("div");
@@ -235,6 +289,7 @@
   // ---- Region picker: a searchable drop-down like the World search ----
   var input = $("wr-search"), list = $("wr-results"), clearBtn = $("wr-clear"), toggleBtn = $("wr-toggle"), matches = [], active = -1;
   function showCurrent() { input.value = current ? current.n : ""; clearBtn.hidden = true; }
+  $("wr-search").placeholder = "Search or choose a continent…";
   function setOpen(o) {
     list.hidden = !o; input.setAttribute("aria-expanded", String(o)); toggleBtn.setAttribute("aria-expanded", String(o));
     toggleBtn.setAttribute("aria-label", o ? "Hide the list" : "Show all continents");
@@ -268,7 +323,7 @@
     if (active >= 0) { input.setAttribute("aria-activedescendant", "wr-opt-" + active); var el = $("wr-opt-" + active); if (el && el.scrollIntoView) el.scrollIntoView({ block: "nearest" }); }
     else input.removeAttribute("aria-activedescendant");
   }
-  function pick(i) { var r = matches[i]; if (!r) return; setOpen(false); open(r); input.blur(); }
+  function pick(i) { var r = matches[i]; if (!r) return; setOpen(false); open(r, true); input.blur(); }
   input.addEventListener("input", function () { if (groups) showResults(); });
   input.addEventListener("focus", function () { if (groups) { input.select(); showResults(); } });
   input.addEventListener("click", function () { if (list.hidden && groups) showResults(); });
