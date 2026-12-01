@@ -1,4 +1,4 @@
-// Builds data/world-regions.json for the Region tab: continents and UN M49 subregions, from Unicode CLDR,
+// Builds data/world-regions.json for the Region tab: the continents, following the UN M49 groupings, from Unicode CLDR,
 // each with the keys of the places on the world map that belong to it.
 // Run from this folder after build-map.mjs:  npm run build:world-regions
 import { readFileSync, writeFileSync } from "node:fs";
@@ -22,11 +22,10 @@ const coded = Object.keys(places).filter((k) => places[k].c2);
 const codeOf = (k) => places[k].c2 || places[coded.reduce((a, b) => (d3.geoDistance(centroid[k], centroid[b]) < d3.geoDistance(centroid[k], centroid[a]) ? b : a))].c2;
 const code = Object.fromEntries(Object.keys(places).map((k) => [k, codeOf(k)]));
 
-const NAMES = { "057": "Micronesia (region)", "419": "Latin America and the Caribbean" };
+const NAMES = {};
 const CONTINENTS = ["002", "003", "005", "142", "150", "009"];
-const SUB = ["015", "202", "011", "014", "017", "018", "021", "013", "029", "419", "143", "030", "035", "034", "145", "151", "154", "039", "155", "053", "054", "057", "061"];
 const out = [];
-for (const [group, ids] of [["Continents", CONTINENTS], ["Subregions", SUB]]) {
+for (const [group, ids] of [["Continents", CONTINENTS]]) {
   for (const id of ids) {
     const set = new Set(codesIn(id));
     const keys = Object.keys(places).filter((k) => set.has(code[k]));

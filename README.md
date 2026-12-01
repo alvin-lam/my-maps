@@ -19,7 +19,7 @@ Live site: https://mymaps.alltripsconsidered.com/
 ### World, Region and Country tabs
 
 - **World:** The world map, with every country, territory and disputed area.
-- **Region:** Search for or choose one of 6 continents or 23 UN subregions, such as Southeast Asia or the Caribbean. The map shows its countries, with neighbors drawn faintly for context. Marks here are the same as on the World map. Typing a country's name finds the regions it belongs to. Regions come from the UN M49 groupings in Unicode CLDR. Places with no country code, such as disputed areas, join the region of the nearest country.
+- **Region:** Search for or choose one of 6 continents: Africa, North America, South America, Asia, Europe and Oceania. The map shows its countries, with neighbors drawn faintly for context. Marks here are the same as on the World map. Typing a country's name finds its continent. Continents come from the UN M49 groupings in Unicode CLDR. Places with no country code, such as disputed areas, join the continent of the nearest country.
 - **Country:** Search for or choose a country, as in the World search, then mark its states, provinces or regions with the same four statuses. 215 places have region maps. The list opens with the country you looked at last, or the one you live in. With the box empty, countries already on your maps are listed first.
 - **Shortcut:** When you select a country on the World map, a "See its states" button opens its map. The button names the country's regions, such as provinces or prefectures.
 - **Saving:** Region marks are saved in this browser under `my-maps-regions`, separately from the world marks. "Reset this country" clears one country only. Download, Share and Export cover the World map only.
@@ -88,7 +88,7 @@ docs/data/world.json                    Map shapes, built by scripts/build-map.m
 docs/data/places.json                   Names, codes, flags and notes for each place
 docs/data/regions/                      One region map per country, plus index.json, built by scripts/build-regions.mjs
 docs/js/world-regions.js                Region tab
-docs/data/world-regions.json            Continents and subregions, built by scripts/build-world-regions.mjs
+docs/data/world-regions.json            Continents, built by scripts/build-world-regions.mjs
 docs/js/regions.js                      Tabs, and the Country map
 docs/assets/icon.png                    Site icon
 docs/assets/icon-192.png                App icon, small

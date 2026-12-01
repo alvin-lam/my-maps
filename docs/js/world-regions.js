@@ -1,12 +1,12 @@
-// The Region tab: a continent or UN subregion with its countries, marked with the same statuses
+// The Region tab: a continent with its countries, marked with the same statuses
 // as the World map. Marks are shared with the World map (saved under "world-map-statuses").
 (function () {
   "use strict";
   var KEY = "world-map-statuses", PICK_KEY = "my-maps-world-region";
   var STATUSES = ["visited", "planning", "lived", "living"];
   var LABEL = { visited: "Visited", planning: "Planning", lived: "Lived", living: "Living" };
-  // Regions that include Russia are fitted to a box, so all of Siberia does not shrink Europe.
-  var BOX = { "150": [[-25, 34], [45, 71]], "151": [[12, 41], [60, 70]] };
+  // Europe includes Russia, so it is fitted to a box and all of Siberia does not shrink the map.
+  var BOX = { "150": [[-25, 34], [45, 71]] };
   var $ = function (id) { return document.getElementById(id); };
   function get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
   function set(k, v) { try { localStorage.setItem(k, v); return true; } catch (e) { return false; } }
@@ -60,7 +60,7 @@
         if (!first) {
           // Start with the continent of the country lived in now, else Europe.
           var home = Object.keys(data).filter(function (k) { return data[k] === "living"; })[0];
-          first = (home && groups.filter(function (r) { return r.g === "Continents" && r.k.indexOf(home) !== -1; })[0]) || groups.filter(function (r) { return r.id === "150"; })[0] || groups[0];
+          first = (home && groups.filter(function (r) { return r.k.indexOf(home) !== -1; })[0]) || groups.filter(function (r) { return r.id === "150"; })[0] || groups[0];
         }
         open(first);
       })
@@ -205,7 +205,7 @@
   function showCurrent() { input.value = current ? current.n : ""; clearBtn.hidden = true; }
   function setOpen(o) {
     list.hidden = !o; input.setAttribute("aria-expanded", String(o)); toggleBtn.setAttribute("aria-expanded", String(o));
-    toggleBtn.setAttribute("aria-label", o ? "Hide the list" : "Show all regions");
+    toggleBtn.setAttribute("aria-label", o ? "Hide the list" : "Show all continents");
   }
   function norm(s) { return s.normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/\./g, "").toLowerCase(); }
   function showResults() {
@@ -215,10 +215,7 @@
     var hitCountry = function (r) { return r.k.some(function (k) { return places[k] && norm(places[k].n) === q; }); };
     var found = groups.filter(function (r) { return !q || norm(r.n).indexOf(q) !== -1 || hitCountry(r); });
     matches = []; list.replaceChildren();
-    ["Continents", "Subregions"].forEach(function (grp) {
-      var items = found.filter(function (r) { return r.g === grp; });
-      if (!items.length) return;
-      var h = document.createElement("li"); h.className = "r-group"; h.setAttribute("role", "presentation"); h.textContent = grp; list.appendChild(h);
+    [found].forEach(function (items) {
       items.forEach(function (r) {
         var i = matches.length; matches.push(r);
         var li = document.createElement("li"); li.id = "wr-opt-" + i; li.setAttribute("role", "option");
@@ -229,10 +226,10 @@
         list.appendChild(li);
       });
     });
-    if (!matches.length) { var li = document.createElement("li"); li.className = "empty"; li.textContent = "No matching region"; list.appendChild(li); }
+    if (!matches.length) { var li = document.createElement("li"); li.className = "empty"; li.textContent = "No matching continent"; list.appendChild(li); }
     active = q && matches.length ? 0 : -1;
     highlight(); setOpen(true); list.scrollTop = 0;
-    $("wr-status").textContent = matches.length ? fmtNum(matches.length) + (matches.length === 1 ? " region" : " regions") : "No matching region";
+    $("wr-status").textContent = matches.length ? fmtNum(matches.length) + (matches.length === 1 ? " continent" : " continents") : "No matching continent";
   }
   function highlight() {
     list.querySelectorAll("[role=option]").forEach(function (li) { li.setAttribute("aria-selected", String(li.id === "wr-opt-" + active)); });
