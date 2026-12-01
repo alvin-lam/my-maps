@@ -180,6 +180,7 @@
   // ---- Map ----
   var W = 960, H = 640;
   var svg = d3.select("#rg-map"), wrap = $("rg-wrap"), g = svg.append("g"), pathsSel = null;
+  var lakes = window.MyMapsLakes.layer(svg);
   var tip = document.createElement("div"); tip.className = "map-tip"; tip.hidden = true; document.body.appendChild(tip);
   svg.attr("viewBox", "0 0 " + W + " " + H).attr("preserveAspectRatio", "xMidYMid meet");
   var zoom = d3.zoom().scaleExtent([1, 24]).translateExtent([[0, 0], [W, H]]).extent([[0, 0], [W, H]])
@@ -187,7 +188,7 @@
       if (e.type === "touchstart" && e.touches.length < 2 && d3.zoomTransform(svg.node()).k <= 1) return false;
       return (!e.ctrlKey || e.type === "wheel") && !e.button;
     })
-    .on("zoom", function (e) { g.attr("transform", e.transform); wrap.classList.toggle("zoomed", e.transform.k > 1); });
+    .on("zoom", function (e) { g.attr("transform", e.transform); lakes.node.attr("transform", e.transform); wrap.classList.toggle("zoomed", e.transform.k > 1); });
   svg.call(zoom).on("dblclick.zoom", null);
   // A tap on the sea (not on a region) zooms back out and closes the chooser. Dragging the map does not count.
   svg.on("click.empty", function (e) {
@@ -248,7 +249,7 @@
       var fit = key === "840" || key === "643" ? fc : core(fc), projection = projectionFor(key, fit).fitExtent([[10, 10], [W - 10, H - 10]], fit), path = d3.geoPath(projection);
       view = { projection: projection, features: fc.features, key: key };
       regions = fc.features.slice().sort(function (a, b) { return byName(a.properties.n, b.properties.n); });
-      mapPath = path; areaReady();
+      mapPath = path; areaReady(); lakes.draw(path);
       svg.call(zoom.transform, d3.zoomIdentity);
       svg.attr("aria-label", "Map of " + places[key].n);
       pathsSel = g.selectAll("path").data(fc.features).join("path")

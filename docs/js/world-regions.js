@@ -75,6 +75,7 @@
   // ---- Map: the whole world, zoomed to a continent when one is chosen ----
   var W = 960, H = 505, EW = 960, EH = 600;
   var svg = d3.select("#wr-map"), wrap = $("wr-wrap"), g = svg.append("g"), pathsSel = null, inRegion = null;
+  var lakes = window.MyMapsLakes.layer(svg);
   var tip = document.createElement("div"); tip.className = "map-tip"; tip.hidden = true; document.body.appendChild(tip);
   svg.attr("viewBox", "0 0 " + W + " " + H).attr("preserveAspectRatio", "xMidYMid meet");
   var wproj = d3.geoNaturalEarth1(), wpath = d3.geoPath(wproj), small = [];
@@ -85,7 +86,7 @@
       return (!e.ctrlKey || e.type === "wheel") && !e.button;
     })
     .on("zoom", function (e) {
-      g.attr("transform", e.transform);
+      g.attr("transform", e.transform); lakes.node.attr("transform", e.transform);
       wrap.classList.toggle("zoomed", e.transform.k > 1);
       g.selectAll("circle").attr("r", markerR(e.transform.k));
     });
@@ -99,6 +100,7 @@
 
   function draw() {
     wproj.fitExtent([[6, 6], [W - 6, H - 6]], { type: "FeatureCollection", features: features });
+    lakes.draw(wpath);
     g.selectAll("path").data(features).join("path").attr("d", wpath).attr("tabindex", 0).attr("role", "button")
       .attr("aria-label", function (d) { return places[d.id] ? places[d.id].n : d.id; });
     small = features.filter(function (d) { return wpath.area(d) < 8; }).map(function (d) {

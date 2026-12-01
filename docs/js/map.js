@@ -30,6 +30,21 @@
   }
   var svg = d3.select("#map"), wrap = document.getElementById("map-wrap");
   var g = svg.append("g"), pathsSel, markers = [];
+  // Large lakes (data/lakes.json, from Natural Earth) are drawn over the land in the sea color on every map,
+  // so bodies of water such as the Great Lakes separate the countries around them. Taps pass through them
+  // to the country or region underneath. Shared with the Region and Country tabs and the image downloads.
+  window.MyMapsLakes = {
+    list: [],
+    ready: fetch("data/lakes.json").then(function (r) { return r.json(); })
+      .then(function (t) { var f = topojson.feature(t, t.objects.lakes).features.map(rewind); window.MyMapsLakes.list = f; return f; })
+      .catch(function () { return []; }),
+    // Adds a lakes layer above a map's countries; draw(path) (re)draws it with that map's projection.
+    layer: function (svgSel) {
+      var layer = svgSel.append("g").attr("class", "lakes").attr("aria-hidden", "true");
+      return { node: layer, draw: function (pth) { window.MyMapsLakes.ready.then(function (f) { layer.selectAll("path").data(f).join("path").attr("class", "lake").attr("d", pth); }); } };
+    }
+  };
+  var lakes = window.MyMapsLakes.layer(svg);
   var tip = document.createElement("div"); tip.className = "map-tip"; tip.hidden = true; document.body.appendChild(tip);
 
   function load() {
@@ -83,7 +98,7 @@
       return (!e.ctrlKey || e.type === "wheel") && !e.button;
     })
     .on("zoom", function (e) {
-    g.attr("transform", e.transform);
+    g.attr("transform", e.transform); lakes.node.attr("transform", e.transform);
     wrap.classList.toggle("zoomed", e.transform.k > 1);
     g.selectAll("circle.marker").attr("r", markerR(e.transform.k));
   });
@@ -113,6 +128,7 @@
       byId[f.key] = f;
     });
     projection.fitExtent([[6, 6], [W - 6, H - 6]], fc);
+    lakes.draw(path);
     countries = fc.features.slice().sort(function (a, b) { return byName(a.properties.name, b.properties.name); });
     g.selectAll("path").data(fc.features).join("path")
       .attr("d", path).attr("tabindex", 0)
@@ -479,6 +495,7 @@
     ctx.strokeStyle = c.surface; ctx.lineWidth = .6 / m.k;
     ctx.globalAlpha = .35; S.ctx.forEach(function (sh) { ctx.beginPath(); p(sh.f); ctx.fillStyle = c.none; ctx.fill(); ctx.stroke(); }); ctx.globalAlpha = 1;
     S.shapes.forEach(function (sh) { ctx.beginPath(); p(sh.f); ctx.fillStyle = c[sh.s || "none"]; ctx.fill(); ctx.stroke(); });
+    ctx.fillStyle = c.sea; window.MyMapsLakes.list.forEach(function (lk) { ctx.beginPath(); p(lk); ctx.fill(); });
     S.dots.forEach(function (mk) {
       var st = mk.s; if (!st) return;
       ctx.beginPath(); ctx.arc(mk.c[0], mk.c[1], m.dotR / m.k, 0, Math.PI * 2);
@@ -521,6 +538,7 @@
     o.push('<g clip-path="url(#mapclip)"><g transform="translate(' + m.ox + ',' + m.oy + ') scale(' + m.k + ')" stroke="' + c.surface + '" stroke-width="' + (.6 / m.k) + '">');
     S.ctx.forEach(function (sh) { var d = sp(sh.f); if (d) o.push('<path fill="' + c.none + '" fill-opacity=".35" d="' + d + '"/>'); });
     S.shapes.forEach(function (sh) { var d = sp(sh.f); if (d) o.push('<path fill="' + c[sh.s || "none"] + '" d="' + d + '"><title>' + a(sh.t) + '</title></path>'); });
+    window.MyMapsLakes.list.forEach(function (lk) { var d = sp(lk); if (d) o.push('<path fill="' + c.sea + '" stroke="none" d="' + d + '"/>'); });
     S.dots.forEach(function (mk) { if (mk.s) o.push('<circle cx="' + mk.c[0] + '" cy="' + mk.c[1] + '" r="' + (m.dotR / m.k) + '" fill="' + c[mk.s] + '" stroke-width="' + (1.5 / m.k) + '"><title>' + a(mk.t) + '</title></circle>'); });
     o.push('</g></g>');
     L.chips.forEach(function (ch) {

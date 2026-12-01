@@ -31,6 +31,7 @@ Live site: https://mymaps.alltripsconsidered.com/
 
 - **Territories:** Overseas territories are separate from their home country, such as French Guiana, the Canary Islands, the Azores, Svalbard and the Caribbean Netherlands.
 - **Tiny places:** Places missing from the map data, such as Gibraltar, Tuvalu and Tokelau, are added as small circles.
+- **Lakes:** About 160 large lakes, such as the Great Lakes, Lake Victoria and Lake Baikal, are drawn in the sea color on every map and in downloads and shares, so the water separates the countries around it. Taps pass through a lake to the country or region underneath.
 - **Disputed areas:** Places such as Crimea, the Golan Heights and Abkhazia are separate entries. Each shows a note about who administers it and who claims it. Flags and notes follow the position of the United Nations where it has one.
 
 ### Export, download and share
@@ -90,6 +91,7 @@ docs/js/install.js                      Install banner, offline and update messa
 docs/js/back-to-top.js                  Back to top button
 docs/data/world.json                    Map shapes, built by scripts/build-map.mjs
 docs/data/places.json                   Names, codes, flags and notes for each place
+docs/data/lakes.json                    Large lakes, built by scripts/build-lakes.mjs
 docs/data/regions/                      One region map per country, plus index.json, built by scripts/build-regions.mjs
 docs/js/world-regions.js                Region tab
 docs/data/world-regions.json            Continents, built by scripts/build-world-regions.mjs
@@ -152,7 +154,7 @@ npm run build
 
 The build writes `docs/data/world.json` and `docs/data/places.json`. Set `KEEP` to change how much border detail is kept, for example `KEEP=0.5 npm run build`. The default is `0.35`.
 
-Then run `npm run build:world-regions` to rebuild the Region tab groupings, and `npm run build:regions` to rebuild the Country tab maps in `docs/data/regions/`. On its first run it downloads the Natural Earth 1:10m states and provinces file (about 40 MB) into `scripts/source/`, and the geoBoundaries files for small countries into `scripts/source/geoboundaries/`. Git ignores both. After rebuilding, raise `REGIONS_VERSION` in `docs/sw.js`.
+Run `npm run build:lakes` to rebuild `docs/data/lakes.json` (Natural Earth 1:10m lakes; set `LAKE_RANK` to include smaller ones). Then run `npm run build:world-regions` to rebuild the Region tab groupings, and `npm run build:regions` to rebuild the Country tab maps in `docs/data/regions/`. On its first run it downloads the Natural Earth 1:10m states and provinces file (about 40 MB) into `scripts/source/`, and the geoBoundaries files for small countries into `scripts/source/geoboundaries/`. Git ignores both. After rebuilding, raise `REGIONS_VERSION` in `docs/sw.js`.
 
 ### Adding a status
 
@@ -244,7 +246,7 @@ GitHub Pages publishes the `/docs` folder of the `prod` branch (**Settings > Pag
   - [D3](https://d3js.org) 7.9.0 for the map projection and zoom.
   - [TopoJSON Client](https://github.com/topojson/topojson-client) 3.1.0 for reading the map shapes.
 - **Country names in other languages:** [Unicode CLDR](https://cldr.unicode.org) 49, under the Unicode License (`docs/vendor/licenses/unicode-cldr.txt`).
-- **Map data:** Country borders come from [World Atlas](https://github.com/topojson/world-atlas) 2.0.2, and disputed area outlines and state and province borders come from [Natural Earth](https://www.naturalearthdata.com) 5.1.2. Both are in the public domain.
+- **Map data:** Country borders come from [World Atlas](https://github.com/topojson/world-atlas) 2.0.2, and disputed area outlines, lakes, and state and province borders come from [Natural Earth](https://www.naturalearthdata.com) 5.1.2. Both are in the public domain.
 - **Small countries' regions:** 58 countries and territories under 50,000 km² use sharper, more current divisions from [geoBoundaries](https://www.geoboundaries.org) (Runfola et al. 2020, PLOS ONE 15(4): e0231866). Only public domain, CC0, CC BY and ODbL sources are used; share-alike and custom licenses are skipped. Each country's source and license is listed in `docs/data/regions/SOURCES.txt`, and the files from ODbL sources are available under the Open Database License 1.0.
 - **Hong Kong:** The 18 districts use the Hong Kong government's official English and Chinese names.
 

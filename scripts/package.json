@@ -6,7 +6,8 @@
   "scripts": {
     "build": "node build-map.mjs",
     "build:regions": "node build-regions.mjs",
-    "build:world-regions": "node build-world-regions.mjs"
+    "build:world-regions": "node build-world-regions.mjs",
+    "build:lakes": "node build-lakes.mjs"
   },
   "devDependencies": {
     "cldr-core": "49.0.0",
