@@ -230,6 +230,7 @@
     var token = ++loadToken;
     $("rg-loading").textContent = "Loading map…"; $("rg-loading").hidden = false;
     g.selectAll("path").remove(); pathsSel = null; regions = []; byId = Object.create(null);
+    mapPath = null; aInput.value = ""; aInput.disabled = true; aSetOpen(false);
     render();
     fetch("data/regions/" + encodeURIComponent(key) + ".json").then(function (r) { if (!r.ok) throw new Error(); return r.json(); }).then(function (topo) {
       if (token !== loadToken) return;
@@ -238,6 +239,7 @@
       var fit = key === "840" || key === "643" ? fc : core(fc), projection = projectionFor(key, fit).fitExtent([[10, 10], [W - 10, H - 10]], fit), path = d3.geoPath(projection);
       view = { projection: projection, features: fc.features, key: key };
       regions = fc.features.slice().sort(function (a, b) { return byName(a.properties.n, b.properties.n); });
+      mapPath = path; areaReady();
       svg.call(zoom.transform, d3.zoomIdentity);
       svg.attr("aria-label", "Map of " + places[key].n);
       pathsSel = g.selectAll("path").data(fc.features).join("path")
@@ -320,6 +322,74 @@
     chooser.hidden = false; render();
     chooser.scrollIntoView({ block: "nearest", behavior: "smooth" });
   }
+  // ---- Area picker: a second searchable drop-down for the states, provinces or regions of the country shown ----
+  var mapPath = null, aInput = $("rg-area"), aList = $("rg-area-results"), aClear = $("rg-area-clear"), aToggle = $("rg-area-toggle"), aMatches = [], aActive = -1;
+  function areaReady() {
+    var kind = index[current].t.toLowerCase(), one = kind.replace(/ies$/, "y").replace(/(sh|ch|x|ss)es$/, "$1").replace(/s$/, "");
+    aInput.placeholder = "Search or choose a " + one + " in " + places[current].n + "…";
+    $("rg-area-label").textContent = "Search for a " + one + " in " + places[current].n;
+    aToggle.dataset.kind = kind; aInput.value = ""; aClear.hidden = true; aInput.disabled = false;
+  }
+  function aSetOpen(o) {
+    aList.hidden = !o; aInput.setAttribute("aria-expanded", String(o)); aToggle.setAttribute("aria-expanded", String(o));
+    aToggle.setAttribute("aria-label", o ? "Hide the list" : "Show all " + (aToggle.dataset.kind || "areas"));
+  }
+  function aNorm(t) { return t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\./g, "").toLowerCase(); }
+  function aShow() {
+    if (!regions.length) return;
+    var q = aNorm(aInput.value.trim()), m = marks();
+    aClear.hidden = !aInput.value;
+    var hit = function (r) { return aNorm(r.properties.n).indexOf(q) !== -1 || (r.properties.l && aNorm(r.properties.l).indexOf(q) !== -1); };
+    var starts = function (r) { return aNorm(r.properties.n).indexOf(q) === 0 || (r.properties.l && aNorm(r.properties.l).indexOf(q) === 0) ? 0 : 1; };
+    aMatches = !q ? regions.slice() : regions.filter(hit).sort(function (a, b) { return starts(a) - starts(b); });
+    aList.replaceChildren();
+    aMatches.forEach(function (r, i) {
+      var li = document.createElement("li"); li.id = "rg-area-opt-" + i; li.setAttribute("role", "option");
+      li.appendChild(dot(m[r.id] || "none"));
+      var a = document.createElement("span"); a.className = "r-en"; a.textContent = r.properties.n; li.appendChild(a);
+      if (r.properties.l) { var b = document.createElement("span"); b.className = "r-local"; b.textContent = r.properties.l; li.appendChild(b); }
+      li.addEventListener("mousedown", function (e) { e.preventDefault(); aPick(i); });
+      aList.appendChild(li);
+    });
+    if (!aMatches.length) { var li = document.createElement("li"); li.className = "empty"; li.textContent = "No matching " + (aToggle.dataset.kind || "area"); aList.appendChild(li); }
+    aActive = q && aMatches.length ? 0 : -1;
+    aHighlight(); aSetOpen(true); aList.scrollTop = 0;
+    $("rg-area-status").textContent = aMatches.length ? fmtNum(aMatches.length) + " found" : "No matches";
+  }
+  function aHighlight() {
+    Array.prototype.forEach.call(aList.children, function (li, i) { li.setAttribute("aria-selected", String(i === aActive)); });
+    if (aActive >= 0) { aInput.setAttribute("aria-activedescendant", "rg-area-opt-" + aActive); var el = aList.children[aActive]; if (el && el.scrollIntoView) el.scrollIntoView({ block: "nearest" }); }
+    else aInput.removeAttribute("aria-activedescendant");
+  }
+  // Picking an area zooms the map to it and opens its chooser.
+  function aPick(i) {
+    var r = aMatches[i]; if (!r) return;
+    aInput.value = ""; aClear.hidden = true; aSetOpen(false);
+    if (mapPath) {
+      var b = mapPath.bounds(r), dx = b[1][0] - b[0][0], dy = b[1][1] - b[0][1];
+      var k = Math.max(1, Math.min(8, 0.5 / Math.max(dx / W, dy / H)));
+      svg.transition().duration(600).call(zoom.transform, d3.zoomIdentity.translate(W / 2, H / 2).scale(k).translate(-(b[0][0] + b[1][0]) / 2, -(b[0][1] + b[1][1]) / 2));
+    }
+    choose(r.id);
+  }
+  aInput.addEventListener("input", aShow);
+  aInput.addEventListener("focus", aShow);
+  aInput.addEventListener("click", function () { if (aList.hidden) aShow(); });
+  aInput.addEventListener("blur", function () { aSetOpen(false); });
+  aToggle.addEventListener("mousedown", function (e) { e.preventDefault(); });
+  aToggle.addEventListener("click", function () { if (aList.hidden) { if (document.activeElement === aInput) aShow(); else aInput.focus(); } else aSetOpen(false); });
+  aClear.addEventListener("mousedown", function (e) { e.preventDefault(); });
+  aClear.addEventListener("click", function () { aInput.value = ""; aInput.focus(); aShow(); });
+  aInput.addEventListener("keydown", function (e) {
+    if (aList.hidden) { if (e.key === "ArrowDown") { e.preventDefault(); aShow(); } return; }
+    if (e.key === "ArrowDown") { e.preventDefault(); aActive = Math.min(aMatches.length - 1, aActive + 1); aHighlight(); }
+    else if (e.key === "ArrowUp") { e.preventDefault(); aActive = aActive < 0 ? aMatches.length - 1 : Math.max(0, aActive - 1); aHighlight(); }
+    else if (e.key === "Home" && aMatches.length) { e.preventDefault(); aActive = 0; aHighlight(); }
+    else if (e.key === "End" && aMatches.length) { e.preventDefault(); aActive = aMatches.length - 1; aHighlight(); }
+    else if (e.key === "Enter") { e.preventDefault(); aPick(aActive); }
+    else if (e.key === "Escape") { e.preventDefault(); if (aInput.value) { aInput.value = ""; aShow(); } else { aSetOpen(false); aInput.blur(); } }
+  });
+
   function closeChooser(quiet) { selectedId = null; chooser.hidden = true; if (!quiet) render(); }
   $("rg-chooser-close").addEventListener("click", function () { closeChooser(); });
   document.addEventListener("keydown", function (e) {

@@ -359,6 +359,15 @@
         <p id="rg-status" class="visually-hidden" aria-live="polite"></p>
         <ul id="rg-results" class="search-results" role="listbox" aria-label="Countries" hidden></ul>
       </div>
+      <div class="search-wrap">
+        <label for="rg-area" class="visually-hidden" id="rg-area-label">Search for an area of this country</label>
+        <input id="rg-area" class="search-input" type="text" placeholder="Search or choose an area…" autocomplete="off" spellcheck="false"
+          role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="rg-area-results">
+        <button type="button" class="search-clear" id="rg-area-clear" aria-label="Clear search" title="Clear" hidden>×</button>
+        <button type="button" class="search-toggle" id="rg-area-toggle" aria-label="Show all areas" aria-controls="rg-area-results" aria-expanded="false" tabindex="-1">▾</button>
+        <p id="rg-area-status" class="visually-hidden" aria-live="polite"></p>
+        <ul id="rg-area-results" class="search-results" role="listbox" aria-label="Areas" hidden></ul>
+      </div>
       <div class="stats" id="rg-stats">
         <span class="stat"><i class="dot dot-visited"></i>Visited <b id="rg-count-visited">0</b></span>
         <span class="stat"><i class="dot dot-planning"></i>Planning <b id="rg-count-planning">0</b></span>

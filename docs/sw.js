@@ -2,8 +2,12 @@
    The app shell, map libraries, font and map data are all served from this site
    and cached on install so the map opens offline.
    Bump VERSION whenever any app shell file changes so visitors get the update. */
-var VERSION = "v81";
+var VERSION = "v82";
 var SHELL = "my-maps-shell-" + VERSION;
+// The Country tab's maps (about 5 MB in all) live in their own cache, so a shell update does not
+// download them again. Bump REGIONS_VERSION only when docs/data/regions/ is rebuilt.
+var REGIONS_VERSION = "r1";
+var REGIONS = "my-maps-regions-" + REGIONS_VERSION;
 var SHELL_FILES = [
   "./",
   "index.html",
@@ -35,13 +39,32 @@ var SHELL_FILES = [
 ];
 
 self.addEventListener("install", function (event) {
-  event.waitUntil(caches.open(SHELL).then(function (cache) { return cache.addAll(SHELL_FILES.map(function (u) { return new Request(u, { cache: "reload" }); })); }));
+  event.waitUntil(caches.open(SHELL).then(function (cache) { return cache.addAll(SHELL_FILES.map(function (u) { return new Request(u, { cache: "reload" }); })); })
+    .then(function () { return precacheRegions().catch(function () {}); }));
 });
+
+// Saves every country's region map for offline use, skipping ones already saved.
+// A failure here never stops the app from installing; missing maps are saved when first opened.
+function precacheRegions() {
+  return caches.open(REGIONS).then(function (cache) {
+    return fetch("data/regions/index.json", { cache: "reload" }).then(function (r) { return r.json(); }).then(function (index) {
+      var urls = Object.keys(index).map(function (k) { return new URL("data/regions/" + encodeURIComponent(k) + ".json", self.registration.scope).href; });
+      var i = 0;
+      // Six downloads at a time, so the site stays quick while this runs.
+      function next() {
+        if (i >= urls.length) return Promise.resolve();
+        var u = urls[i++];
+        return cache.match(u).then(function (hit) { return hit || cache.add(new Request(u, { cache: "reload" })).catch(function () {}); }).then(next);
+      }
+      return Promise.all([next(), next(), next(), next(), next(), next()]);
+    });
+  });
+}
 
 self.addEventListener("activate", function (event) {
   event.waitUntil(
     caches.keys().then(function (keys) {
-      return Promise.all(keys.filter(function (k) { return k.indexOf("my-maps-shell-") === 0 && k !== SHELL; })
+      return Promise.all(keys.filter(function (k) { return (k.indexOf("my-maps-shell-") === 0 && k !== SHELL) || (k.indexOf("my-maps-regions-") === 0 && k !== REGIONS); })
         .map(function (k) { return caches.delete(k); }));
     }).then(function () { return self.clients.claim(); })
   );
@@ -76,7 +99,7 @@ self.addEventListener("fetch", function (event) {
     event.respondWith(
       caches.match(req).then(function (hit) {
         var net = fetch(req).then(function (res) {
-          if (res.ok) { var copy = res.clone(); caches.open(SHELL).then(function (c) { c.put(req, copy); }); }
+          if (res.ok) { var copy = res.clone(); caches.open(url.pathname.indexOf("/data/regions/") > -1 && !/index\.json$/.test(url.pathname) ? REGIONS : SHELL).then(function (c) { c.put(req, copy); }); }
           return res;
         }).catch(function () { return hit; });
         return hit || net;
