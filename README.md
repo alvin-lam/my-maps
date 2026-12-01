@@ -58,7 +58,7 @@ One button opens the Appearance panel.
   - **Classic:** Classic, Daylight (best in light mode) and Midnight (best in dark mode).
   - **Seasons:** Spring, Summer, Autumn and Winter. Seasons follow the hemisphere of the device time zone.
   - **Holidays:** All the holidays above, plus Holi, Día de los Muertos and Hanukkah, which can only be picked by hand.
-- **Holiday decorations:** A short animation plays over the map during holidays, such as falling snow at Christmas or fireworks on New Year's Eve. It can be turned off, and it stays off on devices set to reduce motion. While it is on, Share makes holiday videos.
+- **Holiday decorations:** An animation plays over the World map, without stopping, during holidays, such as falling snow at Christmas or fireworks on New Year's Eve. It can be turned off, and it stays off on devices set to reduce motion. While it is on, Share makes holiday videos. It uses a fixed number of items, so memory stays flat, and it pauses while the tab is in the background, another tab is open or the map is scrolled off screen.
 
 ### Language and region
 

@@ -99,9 +99,11 @@
     thanksgiving: { type: "fall", items: ["🍂", "🍁"] }
   };
   // Builds a decoration for a W x H area. step(ctx, t, dt) draws one frame; t is milliseconds since start.
-  // Shared by the live map and the holiday Share video.
+  // Shared by the live map (loop = true: it never ends) and the holiday Share video (7 seconds, fading out).
+  // Memory stays flat when looping: falling and rising items are a fixed set that wraps around the edges,
+  // and fireworks sparks are dropped as they burn out, so only a few bursts' worth exist at once.
   var DURATION = 7000;
-  function makeDecor(id, W, H) {
+  function makeDecor(id, W, H, loop) {
     var d = DECOR[id]; if (!d) return null;
     var cs = getComputedStyle(root), colors = ["--visited", "--planning", "--lived", "--living"].map(function (v) { return cs.getPropertyValue(v).trim(); });
     if (id === "new-years-eve") colors = ["#f5d061", "#e8e8f0", "#c9a227", "#b18cff"];
@@ -118,10 +120,10 @@
     return {
       duration: DURATION,
       step: function (ctx, t, dt) {
-        var fade = t > DURATION - 1500 ? Math.max(0, (DURATION - t) / 1500) : 1;
+        var fade = loop ? 1 : t > DURATION - 1500 ? Math.max(0, (DURATION - t) / 1500) : 1;
         ctx.save();
         if (d.type === "fireworks") {
-          if (t < DURATION - 1800 && t > nextBurst) { burst(); nextBurst = t + rnd(450, 900); }
+          if ((loop || t < DURATION - 1800) && t > nextBurst) { burst(); nextBurst = t + rnd(450, 900); }
           parts = parts.filter(function (p) { return p.life > 0; });
           parts.forEach(function (p) {
             p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 60 * dt; p.life -= dt * .9;
@@ -132,6 +134,9 @@
           ctx.textAlign = "center"; ctx.textBaseline = "middle";
           parts.forEach(function (p) {
             p.y += (d.type === "fall" ? 1 : -1) * p.v * dt; p.w += dt; p.x += Math.sin(p.w) * 12 * dt;
+            // When looping, an item that leaves the map comes back in at the other edge.
+            if (loop && d.type === "fall" && p.y > H + p.s) { p.y = -p.s; p.x = rnd(0, W); }
+            else if (loop && d.type !== "fall" && p.y < -p.s) { p.y = H + p.s; p.x = rnd(0, W); }
             ctx.globalAlpha = .85 * fade; ctx.font = p.s + "px system-ui, sans-serif"; ctx.fillText(p.t, p.x, p.y);
           });
         }
@@ -146,29 +151,60 @@
     active: function () { return decor === "on" && !reduceMotion && !!DECOR[resolved()]; }
   };
 
-  var decorRun = 0;
+  // The live map's decoration runs for as long as the holiday lasts. It draws only while someone can see it:
+  // it pauses when the tab is in the background, the World tab is not open, or the map is scrolled off screen,
+  // and it starts over at the new size when the window is resized. Turning decorations off removes it.
+  var decorRun = 0, decorObserver = null, decorOnScreen = true;
   function decorate() {
     var wrap = document.getElementById("map-wrap");
     var old = document.getElementById("decor-canvas"); if (old) old.remove();
     decorRun++;
+    if (decorObserver) { decorObserver.disconnect(); decorObserver = null; }
     if (!wrap || decor === "off" || reduceMotion) return;
-    var W = wrap.clientWidth, H = wrap.clientHeight, dec = makeDecor(resolved(), W, H);
-    if (!dec) return;
+    var W = wrap.clientWidth, H = wrap.clientHeight;
+    var dec = W && H ? makeDecor(resolved(), W, H, true) : null;
+    if (!dec) {
+      // The map may be on a hidden tab, with no size yet: try again when it is shown.
+      if (DECOR[resolved()] && !W) waitForSize(wrap);
+      return;
+    }
     var run = decorRun, cv = document.createElement("canvas"); cv.id = "decor-canvas"; cv.className = "decor-canvas"; cv.setAttribute("aria-hidden", "true");
     wrap.appendChild(cv);
     var dpr = window.devicePixelRatio || 1;
     cv.width = W * dpr; cv.height = H * dpr;
     var ctx = cv.getContext("2d"); ctx.scale(dpr, dpr);
-    var start = performance.now(), last = start;
+    var t = 0, last = null, pending = false;
+    function visible() { return run === decorRun && decorOnScreen && document.visibilityState !== "hidden" && wrap.offsetParent !== null; }
     function frame(now) {
+      pending = false;
       if (run !== decorRun) return;
-      var t = now - start, dt = Math.min(.05, (now - last) / 1000); last = now;
+      if (!visible()) { last = null; return; } // paused; resume() picks up from here
+      var dt = last === null ? 0 : Math.min(.05, (now - last) / 1000); last = now; t += dt * 1000;
       ctx.clearRect(0, 0, W, H);
       dec.step(ctx, t, dt);
-      if (t < dec.duration) requestAnimationFrame(frame); else cv.remove();
+      schedule();
     }
-    requestAnimationFrame(frame);
+    function schedule() { if (!pending) { pending = true; requestAnimationFrame(frame); } }
+    resumeDecor = function () { if (run === decorRun && visible()) schedule(); };
+    if (window.IntersectionObserver) {
+      decorObserver = new IntersectionObserver(function (entries) { decorOnScreen = entries[entries.length - 1].isIntersecting; resumeDecor(); });
+      decorObserver.observe(wrap);
+    }
+    schedule();
   }
+  var resumeDecor = function () {};
+  function waitForSize(wrap) {
+    var run = decorRun;
+    var id = setInterval(function () { if (run !== decorRun) { clearInterval(id); return; } if (wrap.clientWidth) { clearInterval(id); decorate(); } }, 1000);
+  }
+  document.addEventListener("visibilitychange", function () { resumeDecor(); });
+  // Switching back to the World tab or closing the appearance panel can reveal the map again.
+  document.addEventListener("click", function () { setTimeout(function () { resumeDecor(); }, 0); });
+  var resizeTimer;
+  window.addEventListener("resize", function () {
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(function () { if (document.getElementById("decor-canvas")) decorate(); }, 300);
+  });
 
   // A small stylized map in a scheme's colors, used on each card.
   function preview(s) {
