@@ -56,16 +56,18 @@
     });
     return v;
   }
-  var data = load() || {}, warned = false;
+  var data = load() || {}, warned = false, unsaved = false;
   function save() {
-    if (set(KEY, JSON.stringify(data)) || warned) return;
+    unsaved = !set(KEY, JSON.stringify(data));
+    if (!unsaved || warned) return;
     warned = true;
     if (window.MyMapsToast) window.MyMapsToast("This change couldn't be saved. Your browser's storage may be full or turned off, so the map will reset when you close it.", null, 8000);
   }
   function marks() { return data[current] || {}; }
   // Read the latest saved marks first, so a change made in another tab is kept.
   function change(fn) {
-    data = load() || data;
+    // While saving fails, the marks on screen are newer than the stored ones, so they are not reread.
+    data = (unsaved ? null : load()) || data;
     if (!data[current]) data[current] = {};
     fn(data[current]);
     if (!Object.keys(data[current]).length) delete data[current];
@@ -231,7 +233,7 @@
   var loadToken = 0;
   function open(key) {
     if (!index[key]) return;
-    current = key; showCurrent(); set(PICK_KEY, key);
+    current = key; showCurrent();
     closeChooser(true);
     var token = ++loadToken;
     $("rg-loading").textContent = "Loading map…"; $("rg-loading").hidden = false;
@@ -240,6 +242,7 @@
     render();
     fetch("data/regions/" + encodeURIComponent(key) + ".json").then(function (r) { if (!r.ok) throw new Error(); return r.json(); }).then(function (topo) {
       if (token !== loadToken) return;
+      set(PICK_KEY, key); // remembered only once its map has loaded, so a map that fails offline is not reopened
       var fc = topojson.feature(topo, topo.objects.regions);
       fc.features.forEach(function (f) { rewind(f); byId[f.id] = f; });
       var fit = key === "840" || key === "643" ? fc : core(fc), projection = projectionFor(key, fit).fitExtent([[10, 10], [W - 10, H - 10]], fit), path = d3.geoPath(projection);
@@ -420,7 +423,7 @@
   });
 
   // ---- Link from the World map's chooser ----
-  var wanted = null, kindsIndex = null;
+  var wanted = null, kindsIndex = null, kindsLoading = null;
   window.MyMapsRegions = {
     // Opens the Country tab on a place, if it has a map of its regions.
     open: function (key) {
@@ -433,7 +436,10 @@
       // Kept apart from the Country tab's own list, which also needs places.json before it can be used.
       if (index) return cb(index);
       if (kindsIndex) return cb(kindsIndex);
-      fetch("data/regions/index.json").then(function (r) { return r.json(); }).then(function (i) { kindsIndex = i; cb(i); }).catch(function () {});
+      // One download at a time, however quickly countries are picked; a failed one can be tried again.
+      kindsLoading = kindsLoading || fetch("data/regions/index.json").then(function (r) { if (!r.ok) throw r; return r.json(); })
+        .then(function (i) { kindsIndex = i; return i; }, function (e) { kindsLoading = null; throw e; });
+      kindsLoading.then(cb).catch(function () {});
     }
   };
 

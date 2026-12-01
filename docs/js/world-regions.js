@@ -24,24 +24,28 @@
     return v;
   }
   var data = load() || {}, warned = false;
+  window.MyMapsUnsaved = window.MyMapsUnsaved || {};
   function change(fn) {
-    data = load() || data; fn();
-    if (!set(KEY, JSON.stringify(data)) && !warned) {
+    // While saving fails, the marks on screen are newer than the stored ones, so they are not reread.
+    data = (window.MyMapsUnsaved[KEY] ? null : load()) || data; fn();
+    window.MyMapsUnsaved[KEY] = !set(KEY, JSON.stringify(data));
+    if (window.MyMapsUnsaved[KEY] && !warned) {
       warned = true;
       if (window.MyMapsToast) window.MyMapsToast("This change couldn't be saved. Your browser's storage may be full or turned off, so the map will reset when you close it.", null, 8000);
     }
     render();
-    document.dispatchEvent(new CustomEvent("mymaps:worldchange"));
+    document.dispatchEvent(new CustomEvent("mymaps:worldchange", { detail: JSON.stringify(data) }));
   }
   window.addEventListener("storage", function (e) { if (e.key === KEY || e.key === null) { data = load() || data; render(); } });
-  document.addEventListener("mymaps:worldedit", function () { data = load() || data; render(); });
+  document.addEventListener("mymaps:worldedit", function (e) { try { data = JSON.parse(e.detail); } catch (x) { data = load() || data; } render(); });
 
   // ---- Data ----
   var groups = null, places = null, features = null, byKey = Object.create(null), current = null, selectedId = null;
   var started = false;
   window.MyMapsTabHooks = window.MyMapsTabHooks || {};
   window.MyMapsTabHooks.region = function () {
-    data = load() || data;
+    // Marks are kept in step by the storage and World-tab events, so storage is not reread here
+    // (it may hold older marks when saving has failed).
     if (!started) { started = true; start(); } else render();
   };
   function rewind(f) {

@@ -48,9 +48,13 @@
     return v;
   }
   var warnedSave = false;
+  // While saving fails, the marks on screen are newer than the stored ones, so they are not reread.
+  // Shared with the Region tab, which edits the same marks: window.MyMapsUnsaved[KEY].
+  window.MyMapsUnsaved = window.MyMapsUnsaved || {};
   function save() {
-    try { localStorage.setItem(KEY, JSON.stringify(data)); }
+    try { localStorage.setItem(KEY, JSON.stringify(data)); window.MyMapsUnsaved[KEY] = false; }
     catch (e) {
+      window.MyMapsUnsaved[KEY] = true;
       if (warnedSave) return; warnedSave = true;
       var s = { textContent: "This change couldn't be saved. Your browser's storage may be full or turned off, so the map will reset when you close it." };
       if (window.MyMapsToast) window.MyMapsToast(s.textContent, null, 8000);
@@ -58,9 +62,10 @@
   }
   // Read the latest saved map before each change, so a change made in another tab or window is kept.
   // If storage cannot be read, keep the marks already on screen instead of starting over.
-  function change(fn) { data = load() || data; fn(); save(); render(); document.dispatchEvent(new CustomEvent("mymaps:worldedit")); }
+  function change(fn) { data = (window.MyMapsUnsaved[KEY] ? null : load()) || data; fn(); save(); render(); document.dispatchEvent(new CustomEvent("mymaps:worldedit", { detail: JSON.stringify(data) })); }
   // The Region tab marks the same countries; it announces each change so this map stays in step.
-  document.addEventListener("mymaps:worldchange", function () { data = load() || data; render(); });
+  // The Region tab sends its marks with the event, so they show here even when storage cannot be written.
+  document.addEventListener("mymaps:worldchange", function (e) { try { data = JSON.parse(e.detail); } catch (x) { data = load() || data; } render(); });
   window.addEventListener("storage", function (e) { if (e.key === KEY || e.key === null) { data = load() || data; render(); } });
 
   var W = 960, H = 505;
