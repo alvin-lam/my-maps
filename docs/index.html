@@ -190,7 +190,7 @@
 
     <div class="tabs" role="tablist" aria-label="Maps">
       <button type="button" role="tab" id="tab-world" aria-controls="panel-world" aria-selected="true">World</button>
-      <button type="button" role="tab" id="tab-countries" aria-controls="panel-countries" aria-selected="false" tabindex="-1">Countries</button>
+      <button type="button" role="tab" id="tab-countries" aria-controls="panel-countries" aria-selected="false" tabindex="-1">Country</button>
     </div>
 
     <section class="card" id="panel-world" role="tabpanel" aria-labelledby="tab-world">
@@ -270,9 +270,14 @@
     </section>
 
     <section class="card" id="panel-countries" role="tabpanel" aria-labelledby="tab-countries" hidden>
-      <div class="rg-pick">
-        <label for="rg-country">Country</label>
-        <select id="rg-country"></select>
+      <div class="search-wrap">
+        <label for="rg-country" class="visually-hidden">Search for a country</label>
+        <input id="rg-country" class="search-input" type="text" placeholder="Search or choose a country…" autocomplete="off" spellcheck="false"
+          role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="rg-results">
+        <button type="button" class="search-clear" id="rg-clear" aria-label="Clear search" title="Clear" hidden>×</button>
+        <button type="button" class="search-toggle" id="rg-toggle" aria-label="Show all countries" aria-controls="rg-results" aria-expanded="false" tabindex="-1">▾</button>
+        <p id="rg-status" class="visually-hidden" aria-live="polite"></p>
+        <ul id="rg-results" class="search-results" role="listbox" aria-label="Countries" hidden></ul>
       </div>
       <div class="stats" id="rg-stats">
         <span class="stat"><i class="dot dot-visited"></i>Visited <b id="rg-count-visited">0</b></span>

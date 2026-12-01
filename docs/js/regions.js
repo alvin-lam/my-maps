@@ -1,4 +1,4 @@
-// The Countries tab: one country's states, provinces or regions, each marked like a country on the World map.
+// The Country tab: one country's states, provinces or regions, each marked like a country on the World map.
 // Marks are saved in this browser under "my-maps-regions" as { placeKey: { regionId: status } }.
 (function () {
   "use strict";
@@ -70,29 +70,88 @@
   }
   window.addEventListener("storage", function (e) {
     if (e.key === KEY || e.key === null) { data = load() || data; render(); }
-    if (e.key === WORLD_KEY && started) fillPicker();
+    if (e.key === WORLD_KEY && index) fillPicker();
   });
 
-  // ---- Country picker ----
+  // ---- Country picker: a searchable drop-down that works like the World tab's search ----
   var index = null, places = null, current = null, regions = [], byId = Object.create(null), selectedId = null;
-  var select = $("rg-country");
+  var input = $("rg-country"), list = $("rg-results"), clearBtn = $("rg-clear"), toggleBtn = $("rg-toggle");
+  var keys = [], mine = [], world = {}, matches = [], active = -1;
   function placeName(k) { var p = places[k] || { n: k }; return p.n + (p.f ? " " + p.f : ""); }
-  function option(k) { var o = document.createElement("option"); o.value = k; o.textContent = placeName(k); return o; }
   function fillPicker() {
-    var world = {};
+    world = {};
     try { world = JSON.parse(get(WORLD_KEY)) || {}; } catch (e) {}
-    var keys = Object.keys(index).filter(function (k) { return places[k]; }).sort(function (a, b) { return byName(places[a].n, places[b].n); });
+    keys = Object.keys(index).filter(function (k) { return places[k]; }).sort(function (a, b) { return byName(places[a].n, places[b].n); });
     // Countries already on either map come first, so the ones that matter are a short scroll away.
-    var mine = keys.filter(function (k) { return world[k] || (data[k] && Object.keys(data[k]).length); });
-    select.replaceChildren();
-    if (mine.length) {
-      var g1 = document.createElement("optgroup"); g1.label = "On your maps"; mine.forEach(function (k) { g1.appendChild(option(k)); });
-      var g2 = document.createElement("optgroup"); g2.label = "All countries"; keys.forEach(function (k) { g2.appendChild(option(k)); });
-      select.appendChild(g1); select.appendChild(g2);
-    } else keys.forEach(function (k) { select.appendChild(option(k)); });
-    if (current) select.value = current;
+    mine = keys.filter(function (k) { return world[k] || (data[k] && Object.keys(data[k]).length); });
     return { keys: keys, mine: mine, world: world };
   }
+  function showCurrent() { input.value = current ? placeName(current) : ""; clearBtn.hidden = true; }
+  function setOpen(open) {
+    list.hidden = !open; input.setAttribute("aria-expanded", String(open)); toggleBtn.setAttribute("aria-expanded", String(open));
+    toggleBtn.setAttribute("aria-label", open ? "Hide the list" : "Show all countries");
+  }
+  function norm(s) { return s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\./g, "").toLowerCase(); }
+  function showResults() {
+    fillPicker();
+    var raw = input.value === placeName(current || "") ? "" : input.value;
+    var q = norm(raw.trim()).replace(/(^|\s)st\.?(\s|$)/g, "$1saint$2").trim();
+    clearBtn.hidden = !raw;
+    var names = function (k) { var p = places[k]; return (p.a || []).concat(p.l || []); };
+    var hit = function (k) { var p = places[k]; return norm(p.n).indexOf(q) !== -1 || names(k).some(function (n) { return norm(n).indexOf(q) !== -1; }) || (p.c2 && (norm(p.c2) === q || norm(p.c3) === q)); };
+    var rank = function (k) {
+      var p = places[k];
+      if ((p.c2 && (norm(p.c2) === q || norm(p.c3) === q)) || names(k).some(function (n) { return norm(n) === q; })) return 0;
+      return norm(p.n).indexOf(q) === 0 || (p.l || []).some(function (n) { return norm(n).indexOf(q) === 0; }) ? 1 : 2;
+    };
+    var groups = q ? [[null, keys.filter(hit).sort(function (a, b) { return rank(a) - rank(b); })]]
+      : mine.length ? [["On your maps", mine], ["All countries", keys]] : [[null, keys]];
+    matches = []; list.replaceChildren();
+    groups.forEach(function (gr) {
+      if (gr[0]) { var h = document.createElement("li"); h.className = "r-group"; h.setAttribute("role", "presentation"); h.textContent = gr[0]; list.appendChild(h); }
+      gr[1].forEach(function (k) {
+        var i = matches.length; matches.push(k);
+        var li = document.createElement("li"); li.id = "rg-opt-" + i; li.setAttribute("role", "option");
+        var cnt = data[k] ? Object.keys(data[k]).length : 0;
+        li.appendChild(dot(world[k] || "none"));
+        var p = places[k];
+        function part(cls, text) { var s = document.createElement("span"); s.className = cls; s.textContent = text; li.appendChild(s); return s; }
+        part("r-en", p.n);
+        var sub = (p.l || []).slice(); if (cnt) sub.unshift(fmtNum(cnt) + " marked");
+        if (sub.length) part("r-local", sub.join(" · ")).title = sub.join(" · ");
+        if (p.f) part("r-flag", p.f);
+        li.addEventListener("mousedown", function (e) { e.preventDefault(); pick(i); });
+        list.appendChild(li);
+      });
+    });
+    if (!matches.length) { var li = document.createElement("li"); li.className = "empty"; li.textContent = "No matching country"; list.appendChild(li); }
+    active = q && matches.length ? 0 : -1;
+    highlight(); setOpen(true); list.scrollTop = 0;
+    $("rg-status").textContent = matches.length ? fmtNum(matches.length) + (matches.length === 1 ? " country" : " countries") : "No matching country";
+  }
+  function highlight() {
+    list.querySelectorAll("[role=option]").forEach(function (li) { li.setAttribute("aria-selected", String(li.id === "rg-opt-" + active)); });
+    if (active >= 0) { input.setAttribute("aria-activedescendant", "rg-opt-" + active); var el = $("rg-opt-" + active); if (el && el.scrollIntoView) el.scrollIntoView({ block: "nearest" }); }
+    else input.removeAttribute("aria-activedescendant");
+  }
+  function pick(i) { var k = matches[i]; if (!k) return; setOpen(false); open(k); input.blur(); }
+  input.addEventListener("input", function () { if (index) showResults(); });
+  input.addEventListener("focus", function () { if (index) { input.select(); showResults(); } });
+  input.addEventListener("click", function () { if (list.hidden && index) showResults(); });
+  input.addEventListener("blur", function () { setOpen(false); showCurrent(); });
+  toggleBtn.addEventListener("mousedown", function (e) { e.preventDefault(); });
+  toggleBtn.addEventListener("click", function () { if (list.hidden) { if (document.activeElement === input) showResults(); else input.focus(); } else setOpen(false); });
+  clearBtn.addEventListener("mousedown", function (e) { e.preventDefault(); });
+  clearBtn.addEventListener("click", function () { input.value = ""; input.focus(); showResults(); });
+  input.addEventListener("keydown", function (e) {
+    if (list.hidden) { if (e.key === "ArrowDown") { e.preventDefault(); showResults(); } return; }
+    if (e.key === "ArrowDown") { e.preventDefault(); active = Math.min(matches.length - 1, active + 1); highlight(); }
+    else if (e.key === "ArrowUp") { e.preventDefault(); active = active < 0 ? matches.length - 1 : Math.max(0, active - 1); highlight(); }
+    else if (e.key === "Home" && matches.length) { e.preventDefault(); active = 0; highlight(); }
+    else if (e.key === "End" && matches.length) { e.preventDefault(); active = matches.length - 1; highlight(); }
+    else if (e.key === "Enter") { e.preventDefault(); pick(active); }
+    else if (e.key === "Escape") { e.preventDefault(); if (input.value && input.value !== placeName(current || "")) { input.value = ""; showResults(); } else { setOpen(false); input.blur(); } }
+  });
   function start() {
     Promise.all([
       fetch("data/regions/index.json").then(function (r) { return r.json(); }),
@@ -108,7 +167,6 @@
     }).catch(failed);
   }
   function failed() { $("rg-loading").hidden = false; $("rg-loading").textContent = "Couldn't load this map. Check your connection and try again."; }
-  select.addEventListener("change", function () { open(select.value); });
 
   // ---- Map ----
   var W = 960, H = 640;
@@ -160,7 +218,7 @@
   var loadToken = 0;
   function open(key) {
     if (!index[key]) return;
-    current = key; select.value = key; set(PICK_KEY, key);
+    current = key; showCurrent(); set(PICK_KEY, key);
     closeChooser(true);
     var token = ++loadToken;
     $("rg-loading").textContent = "Loading map…"; $("rg-loading").hidden = false;
@@ -259,7 +317,7 @@
   // ---- Link from the World map's chooser ----
   var wanted = null;
   window.MyMapsRegions = {
-    // Opens the Countries tab on a place, if it has a map of its regions.
+    // Opens the Country tab on a place, if it has a map of its regions.
     open: function (key) {
       wanted = key;
       showTab("countries", false);

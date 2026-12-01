@@ -16,10 +16,10 @@ Live site: https://mymaps.alltripsconsidered.com/
 - **Small places:** Islands and microstates too small to see get a dot that can be tapped and takes the status color.
 - **Counts and lists:** See totals for each status and a full list under "My countries".
 
-### World and Countries tabs
+### World and Country tabs
 
 - **World:** The world map, with every country, territory and disputed area.
-- **Countries:** Pick a country, then mark its states, provinces or regions with the same four statuses. 215 places have region maps. The list opens with the country you looked at last, or the one you live in. Countries already on your maps are listed first.
+- **Country:** Search for or choose a country, as in the World search, then mark its states, provinces or regions with the same four statuses. 215 places have region maps. The list opens with the country you looked at last, or the one you live in. With the box empty, countries already on your maps are listed first.
 - **Shortcut:** When you select a country on the World map, a "See its states" button opens its map. The button names the country's regions, such as provinces or prefectures.
 - **Saving:** Region marks are saved in this browser under `my-maps-regions`, separately from the world marks. "Reset this country" clears one country only. Download, Share and Export cover the World map only.
 - **Map fit:** Each map is fitted to the country's main area. Far-off small islands stay on the map and can be reached by zooming out of frame. The United States uses an inset layout for Alaska and Hawaii.
@@ -86,7 +86,7 @@ docs/js/back-to-top.js                  Back to top button
 docs/data/world.json                    Map shapes, built by scripts/build-map.mjs
 docs/data/places.json                   Names, codes, flags and notes for each place
 docs/data/regions/                      One region map per country, plus index.json, built by scripts/build-regions.mjs
-docs/js/regions.js                      World and Countries tabs, and the Countries map
+docs/js/regions.js                      World and Country tabs, and the Country map
 docs/assets/icon.png                    Site icon
 docs/assets/icon-192.png                App icon, small
 docs/assets/icon-512.png                App icon, large
@@ -145,7 +145,7 @@ npm run build
 
 The build writes `docs/data/world.json` and `docs/data/places.json`. Set `KEEP` to change how much border detail is kept, for example `KEEP=0.5 npm run build`. The default is `0.35`.
 
-Then run `npm run build:regions` to rebuild the Countries tab maps in `docs/data/regions/`. On its first run it downloads the Natural Earth 1:10m states and provinces file (about 40 MB) into `scripts/source/`, which Git ignores.
+Then run `npm run build:regions` to rebuild the Country tab maps in `docs/data/regions/`. On its first run it downloads the Natural Earth 1:10m states and provinces file (about 40 MB) into `scripts/source/`, which Git ignores.
 
 ### Adding a status
 
