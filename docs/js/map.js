@@ -58,7 +58,9 @@
   }
   // Read the latest saved map before each change, so a change made in another tab or window is kept.
   // If storage cannot be read, keep the marks already on screen instead of starting over.
-  function change(fn) { data = load() || data; fn(); save(); render(); }
+  function change(fn) { data = load() || data; fn(); save(); render(); document.dispatchEvent(new CustomEvent("mymaps:worldedit")); }
+  // The Region tab marks the same countries; it announces each change so this map stays in step.
+  document.addEventListener("mymaps:worldchange", function () { data = load() || data; render(); });
   window.addEventListener("storage", function (e) { if (e.key === KEY || e.key === null) { data = load() || data; render(); } });
 
   var W = 960, H = 505;

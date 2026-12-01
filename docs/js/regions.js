@@ -7,6 +7,7 @@
   var LABEL = { visited: "Visited", planning: "Planning", lived: "Lived", living: "Living" };
   var LEDE = {
     world: "Tap a country or search for it, then mark it as Visited, Planning, Lived or Living.",
+    region: "Choose a continent or region, then tap its countries to mark them. Marks are shared with the World map.",
     countries: "Choose a country, then tap its states, provinces or regions to mark them."
   };
   function get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
@@ -17,7 +18,8 @@
   var $ = function (id) { return document.getElementById(id); };
 
   // ---- Tabs ----
-  var tabs = [$("tab-world"), $("tab-countries")], panels = { world: $("panel-world"), countries: $("panel-countries") };
+  // Other scripts can run code when their tab opens: window.MyMapsTabHooks[name] = function () { … }.
+  var tabs = [$("tab-world"), $("tab-region"), $("tab-countries")], panels = { world: $("panel-world"), region: $("panel-region"), countries: $("panel-countries") };
   var started = false;
   function showTab(name, focus) {
     tabs.forEach(function (t) {
@@ -25,10 +27,11 @@
       t.setAttribute("aria-selected", String(on)); t.tabIndex = on ? 0 : -1;
       if (on && focus) t.focus();
     });
-    panels.world.hidden = name !== "world"; panels.countries.hidden = name !== "countries";
+    Object.keys(panels).forEach(function (k) { panels[k].hidden = k !== name; });
     $("lede").textContent = LEDE[name];
     set(TAB_KEY, name);
-    if (history.replaceState) history.replaceState(null, "", name === "countries" ? "#countries" : location.pathname + location.search);
+    if (history.replaceState) history.replaceState(null, "", name === "world" ? location.pathname + location.search : "#" + name);
+    var hook = window.MyMapsTabHooks && window.MyMapsTabHooks[name]; if (hook) hook();
     if (name === "countries" && !started) { started = true; start(); }
   }
   tabs.forEach(function (t, i) {
@@ -341,5 +344,6 @@
   });
   regionsBtn.addEventListener("click", function () { if (worldPick) window.MyMapsRegions.open(worldPick); });
 
-  showTab(location.hash === "#countries" || (location.hash !== "#world" && get(TAB_KEY) === "countries") ? "countries" : "world", false);
+  var fromHash = location.hash.slice(1), saved = get(TAB_KEY);
+  showTab(panels[fromHash] ? fromHash : panels[saved] ? saved : "world", false);
 })();

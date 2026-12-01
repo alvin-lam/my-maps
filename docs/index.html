@@ -190,6 +190,7 @@
 
     <div class="tabs" role="tablist" aria-label="Maps">
       <button type="button" role="tab" id="tab-world" aria-controls="panel-world" aria-selected="true">World</button>
+      <button type="button" role="tab" id="tab-region" aria-controls="panel-region" aria-selected="false" tabindex="-1">Region</button>
       <button type="button" role="tab" id="tab-countries" aria-controls="panel-countries" aria-selected="false" tabindex="-1">Country</button>
     </div>
 
@@ -267,6 +268,55 @@
           </div>
         </div>
       </div>
+    </section>
+
+    <section class="card" id="panel-region" role="tabpanel" aria-labelledby="tab-region" hidden>
+      <div class="search-wrap">
+        <label for="wr-search" class="visually-hidden">Search for a world region</label>
+        <input id="wr-search" class="search-input" type="text" placeholder="Search or choose a region…" autocomplete="off" spellcheck="false"
+          role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="wr-results">
+        <button type="button" class="search-clear" id="wr-clear" aria-label="Clear search" title="Clear" hidden>×</button>
+        <button type="button" class="search-toggle" id="wr-toggle" aria-label="Show all regions" aria-controls="wr-results" aria-expanded="false" tabindex="-1">▾</button>
+        <p id="wr-status" class="visually-hidden" aria-live="polite"></p>
+        <ul id="wr-results" class="search-results" role="listbox" aria-label="World regions" hidden></ul>
+      </div>
+      <div class="stats">
+        <span class="stat"><i class="dot dot-visited"></i>Visited <b id="wr-count-visited">0</b></span>
+        <span class="stat"><i class="dot dot-planning"></i>Planning <b id="wr-count-planning">0</b></span>
+        <span class="stat"><i class="dot dot-lived"></i>Lived <b id="wr-count-lived">0</b></span>
+        <span class="stat"><i class="dot dot-living"></i>Living <b id="wr-count-living">0</b></span>
+      </div>
+      <p class="rg-total" id="wr-total"></p>
+      <div class="map-wrap" id="wr-wrap">
+        <svg id="wr-map" class="map-svg" role="img" aria-label="Region map"></svg>
+        <p class="map-loading" id="wr-loading">Loading map…</p>
+        <div class="map-zoom">
+          <button type="button" class="zoom-btn" id="wr-zoom-in" aria-label="Zoom in">+</button>
+          <button type="button" class="zoom-btn" id="wr-zoom-out" aria-label="Zoom out">−</button>
+          <button type="button" class="zoom-btn" id="wr-zoom-reset" aria-label="Reset zoom">⟲</button>
+        </div>
+      </div>
+      <div class="chooser" id="wr-chooser" hidden>
+        <div class="chooser-head">
+          <h2 id="wr-chooser-name">Country</h2>
+          <button type="button" class="chooser-close" id="wr-chooser-close" aria-label="Close">×</button>
+        </div>
+        <p class="chooser-note" id="wr-chooser-note" hidden></p>
+        <div class="chooser-options" role="radiogroup" aria-labelledby="wr-chooser-name">
+          <button type="button" class="wr-status-btn" data-status="visited" role="radio"><i class="dot dot-visited"></i>Visited</button>
+          <button type="button" class="wr-status-btn" data-status="planning" role="radio"><i class="dot dot-planning"></i>Planning</button>
+          <button type="button" class="wr-status-btn" data-status="lived" role="radio"><i class="dot dot-lived"></i>Lived</button>
+          <button type="button" class="wr-status-btn" data-status="living" role="radio"><i class="dot dot-living"></i>Living</button>
+        </div>
+        <div class="chooser-actions">
+          <button type="button" class="btn btn-ghost clear-btn" id="wr-chooser-clear">Clear</button>
+          <button type="button" class="btn btn-ghost clear-btn" id="wr-chooser-regions" hidden>See its regions ›</button>
+        </div>
+      </div>
+      <details class="lists">
+        <summary id="wr-lists-title">My countries</summary>
+        <div class="lists-grid" id="wr-lists-grid"></div>
+      </details>
     </section>
 
     <section class="card" id="panel-countries" role="tabpanel" aria-labelledby="tab-countries" hidden>
@@ -361,6 +411,7 @@
 <script src="vendor/d3-7.9.0.min.js"></script>
 <script src="vendor/topojson-client-3.1.0.min.js"></script>
 <script src="js/map.js"></script>
+<script src="js/world-regions.js"></script>
 <script src="js/regions.js"></script>
 </body>
 </html>

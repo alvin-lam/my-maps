@@ -1,0 +1,260 @@
+// The Region tab: a continent or UN subregion with its countries, marked with the same statuses
+// as the World map. Marks are shared with the World map (saved under "world-map-statuses").
+(function () {
+  "use strict";
+  var KEY = "world-map-statuses", PICK_KEY = "my-maps-world-region";
+  var STATUSES = ["visited", "planning", "lived", "living"];
+  var LABEL = { visited: "Visited", planning: "Planning", lived: "Lived", living: "Living" };
+  // Regions that include Russia are fitted to a box, so all of Siberia does not shrink Europe.
+  var BOX = { "150": [[-25, 34], [45, 71]], "151": [[12, 41], [60, 70]] };
+  var $ = function (id) { return document.getElementById(id); };
+  function get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+  function set(k, v) { try { localStorage.setItem(k, v); return true; } catch (e) { return false; } }
+  var fmtNum = function (n) { try { return new Intl.NumberFormat().format(n); } catch (e) { return String(n); } };
+  var collator = (window.Intl && Intl.Collator) ? new Intl.Collator(undefined, { sensitivity: "base" }) : null;
+  var byName = function (a, b) { return collator ? collator.compare(a, b) : a.localeCompare(b); };
+  function dot(s) { var i = document.createElement("i"); i.className = "dot dot-" + s; return i; }
+
+  // ---- Saved marks (shared with the World map) ----
+  function load() {
+    var v;
+    try { v = JSON.parse(get(KEY)); } catch (e) { return null; }
+    if (!v || typeof v !== "object" || Array.isArray(v)) return {};
+    Object.keys(v).forEach(function (k) { if (STATUSES.indexOf(v[k]) === -1 || k.indexOf("__") === 0) delete v[k]; });
+    return v;
+  }
+  var data = load() || {}, warned = false;
+  function change(fn) {
+    data = load() || data; fn();
+    if (!set(KEY, JSON.stringify(data)) && !warned) {
+      warned = true;
+      if (window.MyMapsToast) window.MyMapsToast("This change couldn't be saved. Your browser's storage may be full or turned off, so the map will reset when you close it.", null, 8000);
+    }
+    render();
+    document.dispatchEvent(new CustomEvent("mymaps:worldchange"));
+  }
+  window.addEventListener("storage", function (e) { if (e.key === KEY || e.key === null) { data = load() || data; render(); } });
+  document.addEventListener("mymaps:worldedit", function () { data = load() || data; render(); });
+
+  // ---- Data ----
+  var groups = null, places = null, features = null, byKey = Object.create(null), current = null, selectedId = null;
+  var started = false;
+  window.MyMapsTabHooks = window.MyMapsTabHooks || {};
+  window.MyMapsTabHooks.region = function () {
+    data = load() || data;
+    if (!started) { started = true; start(); } else render();
+  };
+  function rewind(f) {
+    var g = f.geometry; if (!g) return f;
+    var fix = function (p) { return d3.geoArea({ type: "Polygon", coordinates: p }) > 2 * Math.PI ? p.map(function (r) { return r.slice().reverse(); }) : p; };
+    if (g.type === "Polygon") g.coordinates = fix(g.coordinates); else if (g.type === "MultiPolygon") g.coordinates = g.coordinates.map(fix);
+    return f;
+  }
+  function start() {
+    Promise.all(["data/world-regions.json", "data/world.json", "data/places.json"].map(function (u) { return fetch(u).then(function (r) { return r.json(); }); }))
+      .then(function (res) {
+        groups = res[0]; places = res[2];
+        features = topojson.feature(res[1], res[1].objects.places).features;
+        features.forEach(function (f) { rewind(f); byKey[f.id] = f; });
+        var saved = get(PICK_KEY), first = groups.filter(function (r) { return r.id === saved; })[0];
+        if (!first) {
+          // Start with the continent of the country lived in now, else Europe.
+          var home = Object.keys(data).filter(function (k) { return data[k] === "living"; })[0];
+          first = (home && groups.filter(function (r) { return r.g === "Continents" && r.k.indexOf(home) !== -1; })[0]) || groups.filter(function (r) { return r.id === "150"; })[0] || groups[0];
+        }
+        open(first);
+      })
+      .catch(function () { $("wr-loading").textContent = "Couldn't load this map. Check your connection and try again."; });
+  }
+
+  // ---- Map ----
+  var W = 960, H = 600;
+  var svg = d3.select("#wr-map"), wrap = $("wr-wrap"), ctxG = svg.append("g"), g = svg.append("g"), pathsSel = null, inRegion = null;
+  var tip = document.createElement("div"); tip.className = "map-tip"; tip.hidden = true; document.body.appendChild(tip);
+  svg.attr("viewBox", "0 0 " + W + " " + H).attr("preserveAspectRatio", "xMidYMid meet");
+  function markerR(k) { var w = svg.node().getBoundingClientRect().width || W; return 3 * (W / w) / k; }
+  var zoom = d3.zoom().scaleExtent([1, 24]).translateExtent([[0, 0], [W, H]]).extent([[0, 0], [W, H]])
+    .filter(function (e) {
+      if (e.type === "touchstart" && e.touches.length < 2 && d3.zoomTransform(svg.node()).k <= 1) return false;
+      return (!e.ctrlKey || e.type === "wheel") && !e.button;
+    })
+    .on("zoom", function (e) {
+      ctxG.attr("transform", e.transform); g.attr("transform", e.transform);
+      wrap.classList.toggle("zoomed", e.transform.k > 1);
+      g.selectAll("circle").attr("r", markerR(e.transform.k));
+    });
+  svg.call(zoom).on("dblclick.zoom", null);
+  $("wr-zoom-in").addEventListener("click", function () { svg.transition().call(zoom.scaleBy, 1.6); });
+  $("wr-zoom-out").addEventListener("click", function () { svg.transition().call(zoom.scaleBy, 1 / 1.6); });
+  $("wr-zoom-reset").addEventListener("click", function () { svg.transition().call(zoom.transform, d3.zoomIdentity); });
+
+  // Fit the view to the region's main area: its large parts, plus small ones near the largest.
+  function fitShape(list) {
+    var parts = [];
+    list.forEach(function (f) {
+      var gm = f.geometry; if (!gm) return;
+      (gm.type === "Polygon" ? [gm.coordinates] : gm.coordinates).forEach(function (c) {
+        var poly = { type: "Polygon", coordinates: c }; parts.push({ poly: poly, area: d3.geoArea(poly), c: d3.geoCentroid(poly) });
+      });
+    });
+    var total = parts.reduce(function (t, p) { return t + p.area; }, 0);
+    var big = parts.reduce(function (a, b) { return b.area > a.area ? b : a; }, parts[0]);
+    var keep = parts.filter(function (p) { return p.area > total * 0.01 || d3.geoDistance(p.c, big.c) < 0.6; });
+    var fc = { type: "FeatureCollection", features: keep.map(function (p) { return { type: "Feature", geometry: p.poly }; }) };
+    return { fc: fc, center: d3.geoCentroid(fc) };
+  }
+  function open(r) {
+    current = r; set(PICK_KEY, r.id); showCurrent(); closeChooser(true);
+    inRegion = Object.create(null); r.k.forEach(function (k) { inRegion[k] = true; });
+    var list = features.filter(function (f) { return inRegion[f.id]; });
+    var fit, center;
+    if (BOX[r.id]) {
+      var b = BOX[r.id];
+      fit = { type: "MultiPoint", coordinates: [b[0], [b[1][0], b[0][1]], b[1], [b[0][0], b[1][1]], [(b[0][0] + b[1][0]) / 2, b[1][1]], [(b[0][0] + b[1][0]) / 2, b[0][1]]] };
+      center = [(b[0][0] + b[1][0]) / 2, (b[0][1] + b[1][1]) / 2];
+    } else { var s = fitShape(list); fit = s.fc; center = s.center; }
+    var bb = d3.geoBounds(fit), lat0 = Math.max(-75, bb[0][1]), lat1 = Math.min(80, bb[1][1]);
+    var projection = (Math.abs(lat0 + lat1) < 10 ? d3.geoEquirectangular() : d3.geoConicEqualArea().parallels([lat0 + (lat1 - lat0) / 6, lat1 - (lat1 - lat0) / 6]))
+      .rotate([-center[0], 0]).fitExtent([[12, 12], [W - 12, H - 12]], fit);
+    var path = d3.geoPath(projection);
+    svg.call(zoom.transform, d3.zoomIdentity);
+    svg.attr("aria-label", "Map of " + r.n);
+    // Neighbors for context, drawn only where they fall near the view.
+    ctxG.selectAll("path").data(features.filter(function (f) { return !inRegion[f.id]; })).join("path").attr("class", "ctx").attr("d", path).attr("aria-hidden", "true");
+    g.selectAll("path, circle").remove();
+    var shapes = g.selectAll("path").data(list).join("path").attr("d", path);
+    var small = list.filter(function (d) { return path.area(d) < 8; }).map(function (d) { return { d: d, c: path.centroid(d) }; })
+      .filter(function (m) { return isFinite(m.c[0]) && isFinite(m.c[1]); });
+    g.selectAll("circle").data(small.map(function (m) { return m.d; })).join("circle").attr("aria-hidden", "true").attr("r", markerR(1))
+      .attr("cx", function (d, i) { return small[i].c[0]; }).attr("cy", function (d, i) { return small[i].c[1]; });
+    shapes.attr("tabindex", 0).attr("role", "button").attr("aria-label", function (d) { return places[d.id] ? places[d.id].n : d.id; });
+    pathsSel = g.selectAll("path, circle")
+      .on("click", function (e, d) { choose(d.id); })
+      .on("keydown", function (e, d) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); choose(d.id); } })
+      .on("mousemove", function (e, d) { tip.textContent = name(d.id) + (data[d.id] ? " · " + LABEL[data[d.id]] : "") + (places[d.id] && places[d.id].note ? " · " + places[d.id].note : ""); tip.hidden = false; placeTip(e); })
+      .on("mouseleave", function () { tip.hidden = true; });
+    $("wr-loading").hidden = true;
+    render();
+  }
+  function name(k) { var p = places[k] || { n: k }; return p.n + (p.f ? " " + p.f : ""); }
+  function placeTip(e) {
+    var w = tip.offsetWidth, h = tip.offsetHeight, vw = document.documentElement.clientWidth, vh = window.innerHeight;
+    var x = e.clientX + 12 + w > vw - 8 ? e.clientX - 12 - w : e.clientX + 12;
+    var y = e.clientY + 12 + h > vh - 8 ? e.clientY - 12 - h : e.clientY + 12;
+    tip.style.left = Math.max(8, x) + "px"; tip.style.top = Math.max(8, y) + "px";
+  }
+  function render() {
+    if (!current || !places) return;
+    if (pathsSel) pathsSel.attr("class", function (d) { return "country" + (this.tagName === "circle" ? " marker" : "") + (data[d.id] ? " " + data[d.id] : "") + (d.id === selectedId ? " selected" : ""); });
+    var keys = current.k.filter(function (k) { return byKey[k]; }).sort(function (a, b) { return byName(places[a].n, places[b].n); });
+    STATUSES.forEach(function (s) { $("wr-count-" + s).textContent = fmtNum(keys.filter(function (k) { return data[k] === s; }).length); });
+    var been = keys.filter(function (k) { return data[k] === "visited" || data[k] === "lived" || data[k] === "living"; }).length;
+    $("wr-total").textContent = fmtNum(been) + " of " + fmtNum(keys.length) + " places in " + current.n + " visited or lived in";
+    $("wr-lists-title").textContent = "My places in " + current.n;
+    var grid = $("wr-lists-grid"); grid.replaceChildren();
+    STATUSES.forEach(function (s) {
+      var col = document.createElement("div");
+      var h = document.createElement("h3"); h.appendChild(dot(s)); h.appendChild(document.createTextNode(LABEL[s])); col.appendChild(h);
+      var names = keys.filter(function (k) { return data[k] === s; }).map(name);
+      var n = document.createElement("span"); n.className = "lists-count"; n.textContent = fmtNum(names.length); h.appendChild(n);
+      if (!names.length) { var p = document.createElement("p"); p.className = "none"; p.textContent = "None yet"; col.appendChild(p); }
+      else { var ul = document.createElement("ul"); names.forEach(function (t) { var li = document.createElement("li"); li.textContent = t; ul.appendChild(li); }); col.appendChild(ul); }
+      grid.appendChild(col);
+    });
+    if (selectedId) {
+      document.querySelectorAll(".wr-status-btn").forEach(function (b) { b.setAttribute("aria-checked", String(data[selectedId] === b.dataset.status)); });
+      $("wr-chooser-clear").disabled = !data[selectedId];
+    }
+  }
+
+  // ---- Chooser ----
+  var chooser = $("wr-chooser"), regionsBtn = $("wr-chooser-regions");
+  function choose(id) {
+    selectedId = id;
+    $("wr-chooser-name").textContent = name(id);
+    var note = $("wr-chooser-note"), p = places[id] || {}; note.textContent = p.note || ""; note.hidden = !p.note;
+    regionsBtn.hidden = true;
+    if (window.MyMapsRegions) window.MyMapsRegions.kinds(function (i) {
+      if (selectedId !== id || !i[id]) return;
+      regionsBtn.textContent = "See its " + i[id].t.toLowerCase() + " ›"; regionsBtn.hidden = false;
+    });
+    chooser.hidden = false; render();
+    chooser.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  }
+  function closeChooser(quiet) { selectedId = null; chooser.hidden = true; if (!quiet) render(); }
+  $("wr-chooser-close").addEventListener("click", function () { closeChooser(); });
+  regionsBtn.addEventListener("click", function () { if (selectedId && window.MyMapsRegions) window.MyMapsRegions.open(selectedId); });
+  document.addEventListener("keydown", function (e) {
+    if (e.key !== "Escape" || chooser.hidden || $("panel-region").hidden) return;
+    var panel = $("appearance-panel"); if (panel && !panel.hidden) return;
+    closeChooser();
+  });
+  document.querySelectorAll(".wr-status-btn").forEach(function (b) {
+    var last = 0;
+    b.addEventListener("click", function () {
+      if (!selectedId) return;
+      var now = Date.now(); if (now - last < 400) return; last = now;
+      var id = selectedId, s = b.dataset.status;
+      change(function () { if (data[id] === s) delete data[id]; else data[id] = s; });
+    });
+  });
+  $("wr-chooser-clear").addEventListener("click", function () { if (selectedId) { var id = selectedId; change(function () { delete data[id]; }); } });
+
+  // ---- Region picker: a searchable drop-down like the World search ----
+  var input = $("wr-search"), list = $("wr-results"), clearBtn = $("wr-clear"), toggleBtn = $("wr-toggle"), matches = [], active = -1;
+  function showCurrent() { input.value = current ? current.n : ""; clearBtn.hidden = true; }
+  function setOpen(o) {
+    list.hidden = !o; input.setAttribute("aria-expanded", String(o)); toggleBtn.setAttribute("aria-expanded", String(o));
+    toggleBtn.setAttribute("aria-label", o ? "Hide the list" : "Show all regions");
+  }
+  function norm(s) { return s.normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/\./g, "").toLowerCase(); }
+  function showResults() {
+    var raw = current && input.value === current.n ? "" : input.value, q = norm(raw.trim());
+    clearBtn.hidden = !raw;
+    // A region matches its own name, or a country in it, so "Peru" finds South America.
+    var hitCountry = function (r) { return r.k.some(function (k) { return places[k] && norm(places[k].n) === q; }); };
+    var found = groups.filter(function (r) { return !q || norm(r.n).indexOf(q) !== -1 || hitCountry(r); });
+    matches = []; list.replaceChildren();
+    ["Continents", "Subregions"].forEach(function (grp) {
+      var items = found.filter(function (r) { return r.g === grp; });
+      if (!items.length) return;
+      var h = document.createElement("li"); h.className = "r-group"; h.setAttribute("role", "presentation"); h.textContent = grp; list.appendChild(h);
+      items.forEach(function (r) {
+        var i = matches.length; matches.push(r);
+        var li = document.createElement("li"); li.id = "wr-opt-" + i; li.setAttribute("role", "option");
+        var s1 = document.createElement("span"); s1.className = "r-en"; s1.textContent = r.n; li.appendChild(s1);
+        var been = r.k.filter(function (k) { return data[k] === "visited" || data[k] === "lived" || data[k] === "living"; }).length;
+        var s2 = document.createElement("span"); s2.className = "r-local"; s2.textContent = fmtNum(been) + " of " + fmtNum(r.k.length); li.appendChild(s2);
+        li.addEventListener("mousedown", function (e) { e.preventDefault(); pick(i); });
+        list.appendChild(li);
+      });
+    });
+    if (!matches.length) { var li = document.createElement("li"); li.className = "empty"; li.textContent = "No matching region"; list.appendChild(li); }
+    active = q && matches.length ? 0 : -1;
+    highlight(); setOpen(true); list.scrollTop = 0;
+    $("wr-status").textContent = matches.length ? fmtNum(matches.length) + (matches.length === 1 ? " region" : " regions") : "No matching region";
+  }
+  function highlight() {
+    list.querySelectorAll("[role=option]").forEach(function (li) { li.setAttribute("aria-selected", String(li.id === "wr-opt-" + active)); });
+    if (active >= 0) { input.setAttribute("aria-activedescendant", "wr-opt-" + active); var el = $("wr-opt-" + active); if (el && el.scrollIntoView) el.scrollIntoView({ block: "nearest" }); }
+    else input.removeAttribute("aria-activedescendant");
+  }
+  function pick(i) { var r = matches[i]; if (!r) return; setOpen(false); open(r); input.blur(); }
+  input.addEventListener("input", function () { if (groups) showResults(); });
+  input.addEventListener("focus", function () { if (groups) { input.select(); showResults(); } });
+  input.addEventListener("click", function () { if (list.hidden && groups) showResults(); });
+  input.addEventListener("blur", function () { setOpen(false); showCurrent(); });
+  toggleBtn.addEventListener("mousedown", function (e) { e.preventDefault(); });
+  toggleBtn.addEventListener("click", function () { if (list.hidden) { if (document.activeElement === input) showResults(); else input.focus(); } else setOpen(false); });
+  clearBtn.addEventListener("mousedown", function (e) { e.preventDefault(); });
+  clearBtn.addEventListener("click", function () { input.value = ""; input.focus(); showResults(); });
+  input.addEventListener("keydown", function (e) {
+    if (list.hidden) { if (e.key === "ArrowDown") { e.preventDefault(); showResults(); } return; }
+    if (e.key === "ArrowDown") { e.preventDefault(); active = Math.min(matches.length - 1, active + 1); highlight(); }
+    else if (e.key === "ArrowUp") { e.preventDefault(); active = active < 0 ? matches.length - 1 : Math.max(0, active - 1); highlight(); }
+    else if (e.key === "Home" && matches.length) { e.preventDefault(); active = 0; highlight(); }
+    else if (e.key === "End" && matches.length) { e.preventDefault(); active = matches.length - 1; highlight(); }
+    else if (e.key === "Enter") { e.preventDefault(); pick(active); }
+    else if (e.key === "Escape") { e.preventDefault(); if (input.value && (!current || input.value !== current.n)) { input.value = ""; showResults(); } else { setOpen(false); input.blur(); } }
+  });
+})();
