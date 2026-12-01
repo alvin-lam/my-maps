@@ -117,6 +117,7 @@
     var projection = (Math.abs(lat0 + lat1) < 10 ? d3.geoEquirectangular() : d3.geoConicEqualArea().parallels([lat0 + (lat1 - lat0) / 6, lat1 - (lat1 - lat0) / 6]))
       .rotate([-center[0], 0]).fitExtent([[12, 12], [W - 12, H - 12]], fit);
     var path = d3.geoPath(projection);
+    view = { projection: projection, list: list, others: features.filter(function (f) { return !inRegion[f.id]; }) };
     svg.call(zoom.transform, d3.zoomIdentity);
     svg.attr("aria-label", "Map of " + r.n);
     // Neighbors for context, drawn only where they fall near the view.
@@ -125,6 +126,7 @@
     var shapes = g.selectAll("path").data(list).join("path").attr("d", path);
     var small = list.filter(function (d) { return path.area(d) < 8; }).map(function (d) { return { d: d, c: path.centroid(d) }; })
       .filter(function (m) { return isFinite(m.c[0]) && isFinite(m.c[1]); });
+    view.small = small;
     g.selectAll("circle").data(small.map(function (m) { return m.d; })).join("circle").attr("aria-hidden", "true").attr("r", markerR(1))
       .attr("cx", function (d, i) { return small[i].c[0]; }).attr("cy", function (d, i) { return small[i].c[1]; });
     shapes.attr("tabindex", 0).attr("role", "button").attr("aria-label", function (d) { return places[d.id] ? places[d.id].n : d.id; });
@@ -136,6 +138,35 @@
     $("wr-loading").hidden = true;
     render();
   }
+  var view = null;
+  function slug(t) { return t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, ""); }
+  function isBeen(s) { return s === "visited" || s === "lived" || s === "living"; }
+  // What Export, Download and Share use for this tab (see worldSource in map.js).
+  function source() {
+    var keys = current ? current.k.filter(function (k) { return byKey[k]; }).sort(function (a, b) { return byName(places[a].n, places[b].n); }) : [];
+    return {
+      ready: !!(view && pathsSel), W: W, H: H, projection: view && view.projection,
+      shapes: view ? view.list.map(function (f) { return { f: f, s: data[f.id], t: name(f.id) }; }) : [],
+      dots: view ? view.small.map(function (m) { return { c: m.c, s: data[m.d.id], t: name(m.d.id) }; }) : [],
+      ctx: view ? view.others.map(function (f) { return { f: f }; }) : [],
+      groups: STATUSES.map(function (s) {
+        var ks = keys.filter(function (k) { return data[k] === s; });
+        return { s: s, names: ks.map(name), items: ks.map(function (k) { var p = places[k]; return { name: p.n, alpha2: p.c2 || "", alpha3: p.c3 || "", flag: p.f || "" }; }) };
+      }),
+      title: current ? "My Countries in " + current.n : "My Countries", file: "my-countries-" + slug(current ? current.n : ""), image: "my-maps-" + slug(current ? current.n : ""),
+      csv: [["Country", "name"], ["Alpha-2", "alpha2"], ["Alpha-3", "alpha3"], ["Flag", "flag"]],
+      been: keys.filter(function (k) { return isBeen(data[k]); }).length,
+      unit: ["place", "places"], lead: "In " + (current ? current.n : "") + ", I've been to", empty: "My map of " + (current ? current.n : "")
+    };
+  }
+  if (window.MyMapsOutput) window.MyMapsOutput.setup("wr", source);
+  $("wr-reset").addEventListener("click", function () {
+    if (!current) return;
+    var marked = current.k.filter(function (k) { return data[k]; });
+    if (!marked.length) return;
+    if (!confirm("Clear all countries in " + current.n + " from your map? This also clears them on the World map.")) return;
+    change(function () { current.k.forEach(function (k) { delete data[k]; }); });
+  });
   function name(k) { var p = places[k] || { n: k }; return p.n + (p.f ? " " + p.f : ""); }
   function placeTip(e) {
     var w = tip.offsetWidth, h = tip.offsetHeight, vw = document.documentElement.clientWidth, vh = window.innerHeight;
@@ -161,6 +192,7 @@
       else { var ul = document.createElement("ul"); names.forEach(function (t) { var li = document.createElement("li"); li.textContent = t; ul.appendChild(li); }); col.appendChild(ul); }
       grid.appendChild(col);
     });
+    $("wr-reset").disabled = !keys.some(function (k) { return data[k]; });
     if (selectedId) {
       document.querySelectorAll(".wr-status-btn").forEach(function (b) { b.setAttribute("aria-checked", String(data[selectedId] === b.dataset.status)); });
       $("wr-chooser-clear").disabled = !data[selectedId];

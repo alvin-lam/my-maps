@@ -232,6 +232,7 @@
       var fc = topojson.feature(topo, topo.objects.regions);
       fc.features.forEach(function (f) { rewind(f); byId[f.id] = f; });
       var fit = key === "840" || key === "643" ? fc : core(fc), projection = projectionFor(key, fit).fitExtent([[10, 10], [W - 10, H - 10]], fit), path = d3.geoPath(projection);
+      view = { projection: projection, features: fc.features, key: key };
       regions = fc.features.slice().sort(function (a, b) { return byName(a.properties.n, b.properties.n); });
       svg.call(zoom.transform, d3.zoomIdentity);
       svg.attr("aria-label", "Map of " + places[key].n);
@@ -247,6 +248,27 @@
     }).catch(function () { if (token === loadToken) failed(); });
   }
   function label(d) { return d.properties.n; }
+  var view = null;
+  function slug(t) { return t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, ""); }
+  function singular(t) { return /ies$/.test(t) ? t.slice(0, -3) + "y" : /(sh|ch|x|ss)es$/.test(t) ? t.slice(0, -2) : t.replace(/s$/, ""); }
+  // What Export, Download and Share use for this tab (see worldSource in map.js).
+  function source() {
+    var ok = view && view.key === current && pathsSel, m = marks(), kind = index && current ? index[current].t.toLowerCase() : "regions";
+    var nm = current && places ? places[current].n : "";
+    return {
+      ready: !!ok, W: W, H: H, projection: ok && view.projection,
+      shapes: ok ? view.features.map(function (f) { return { f: f, s: m[f.id], t: label(f) }; }) : [], dots: [], ctx: [],
+      groups: STATUSES.map(function (s) {
+        var list = regions.filter(function (r) { return m[r.id] === s; });
+        return { s: s, names: list.map(label), items: list.map(function (r) { return { name: r.properties.n, local: r.properties.l || "" }; }) };
+      }),
+      title: "My " + kind.charAt(0).toUpperCase() + kind.slice(1) + " in " + nm, file: "my-" + slug(kind) + "-" + slug(nm), image: "my-maps-" + slug(nm),
+      csv: [["Name", "name"], ["Local name", "local"]],
+      been: Object.keys(m).filter(function (r) { return byId[r] && (m[r] === "visited" || m[r] === "lived" || m[r] === "living"); }).length,
+      unit: [singular(kind), kind], lead: "In " + nm + ", I've been to", empty: "My map of " + nm
+    };
+  }
+  if (window.MyMapsOutput) window.MyMapsOutput.setup("rg", source);
   function placeTip(e) {
     var w = tip.offsetWidth, h = tip.offsetHeight, vw = document.documentElement.clientWidth, vh = window.innerHeight;
     var x = e.clientX + 12 + w > vw - 8 ? e.clientX - 12 - w : e.clientX + 12;
@@ -313,7 +335,7 @@
   $("rg-chooser-clear").addEventListener("click", function () { if (selectedId) { var id = selectedId; change(function (m) { delete m[id]; }); } });
   $("rg-reset").addEventListener("click", function () {
     if (!Object.keys(marks()).length) return;
-    if (!confirm("Clear all marks for " + places[current].n + "?")) return;
+    if (!confirm("Clear all " + index[current].t.toLowerCase() + " in " + places[current].n + " from your map?")) return;
     change(function (m) { Object.keys(m).forEach(function (r) { delete m[r]; }); });
   });
 

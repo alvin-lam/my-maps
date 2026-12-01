@@ -233,22 +233,40 @@
       return { s: s, names: list.map(fullName), items: list.map(function (c) { var k = codes(c) || {}; return { name: c.properties.name, alpha2: k.a2 || "", alpha3: k.a3 || "", flag: c.properties.f || "" }; }) };
     });
   }
-  function exportList(fmt) {
-    var groups = grouped(), out, type;
+  // Export, Download and Share work from a "source": what one tab's map shows. The World tab's is below;
+  // the Region and Country tabs hand in their own through window.MyMapsOutput.setup.
+  //   W, H, projection    the map's drawing size and projection
+  //   shapes, dots, ctx   { f: feature, s: status, t: title }; dots have c: [x, y]; ctx are faint neighbors
+  //   groups              per status: { s, names, items } for the lists
+  //   csv                 [[column title, item field], …]
+  //   been, unit, lead    for the headline: lead + " " + been + " " + unit
+  function worldSource() {
+    return {
+      ready: !!pathsSel, W: W, H: H, projection: projection,
+      shapes: countries.map(function (c) { return { f: c, s: data[c.key], t: fullName(c) }; }),
+      dots: markers.map(function (mk) { return { c: mk.c, s: data[mk.d.key], t: fullName(mk.d) }; }), ctx: [],
+      groups: grouped(), title: "My Countries", file: "my-countries", image: "my-maps",
+      csv: [["Country", "name"], ["Alpha-2", "alpha2"], ["Alpha-3", "alpha3"], ["Flag", "flag"]],
+      been: Object.keys(data).filter(function (k) { return (data[k] === "visited" || data[k] === "lived" || data[k] === "living") && byId[k]; }).length,
+      unit: ["place", "places"], lead: "I've been to", empty: "My travel map"
+    };
+  }
+  function exportList(fmt, S) {
+    var groups = S.groups, out, type;
     if (fmt === "json") {
       var obj = {}; groups.forEach(function (g) { obj[g.s] = g.items; });
       out = JSON.stringify(obj, null, 2); type = "application/json";
     } else if (fmt === "txt") {
-      out = "My Countries\n" + fmtDate(new Date()) + "\n\n" + groups.map(function (g) {
+      out = S.title + "\n" + fmtDate(new Date()) + "\n\n" + groups.map(function (g) {
         return LABEL[g.s] + " (" + fmtNum(g.names.length) + ")\n" + (g.names.length ? g.names.map(function (n) { return "- " + n; }).join("\n") : "- None");
       }).join("\n\n") + "\n"; type = "text/plain;charset=utf-8";
     } else {
-      var rows = [["Country", "Alpha-2", "Alpha-3", "Flag", "Status"]];
-      groups.forEach(function (g) { g.items.forEach(function (it) { rows.push([it.name, it.alpha2, it.alpha3, it.flag, LABEL[g.s]]); }); });
+      var rows = [S.csv.map(function (c) { return c[0]; }).concat("Status")];
+      groups.forEach(function (g) { g.items.forEach(function (it) { rows.push(S.csv.map(function (c) { return it[c[1]]; }).concat(LABEL[g.s])); }); });
       out = "﻿" + rows.map(function (r) { return r.map(function (v) { return '"' + String(v).replace(/"/g, '""') + '"'; }).join(","); }).join("\r\n");
       type = "text/csv;charset=utf-8";
     }
-    saveBlob(new Blob([out], { type: type }), "my-countries." + fmt);
+    saveBlob(new Blob([out], { type: type }), S.file + "." + fmt);
   }
 
   function esc(t) { return String(t).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"); }
@@ -286,12 +304,12 @@
       return out;
     } catch (e) { return u; }
   }
-  function recordVideo(L, done, fail) {
-    var type = videoType(), m = L.map, dec = window.MyMapsDecor && window.MyMapsDecor.make(W, H);
+  function recordVideo(L, S, done, fail) {
+    var type = videoType(), m = L.map, dec = window.MyMapsDecor && window.MyMapsDecor.make(S.W, S.H);
     if (!type || !dec) { fail(); return; }
     var base, out, ctx, stream, rec, chunks = [], cancelled = false;
     try {
-      base = paintCanvas(L, 1); out = document.createElement("canvas");
+      base = paintCanvas(L, S, 1); out = document.createElement("canvas");
       out.width = base.width; out.height = base.height;
       ctx = out.getContext("2d"); stream = out.captureStream(30);
       rec = new MediaRecorder(stream, { mimeType: type, videoBitsPerSecond: 6e6 });
@@ -359,8 +377,8 @@
       });
     });
   }
-  setupMenu("export-list", "export-menu", exportList);
-  setupMenu("download-image", "image-menu", function (fmt) { downloadImage(fmt); });
+  setupMenu("export-list", "export-menu", function (fmt) { exportList(fmt, worldSource()); });
+  setupMenu("download-image", "image-menu", function (fmt) { downloadImage(fmt, worldSource()); });
 
   // Share: Instagram-ready images in Instagram's post and Story shapes.
   // On phones the image opens in the share sheet so it can go straight to Instagram; elsewhere it downloads.
@@ -381,15 +399,16 @@
     do { measureCtx.font = weight + " " + size + "px " + family; size -= 2; } while (measureCtx.measureText(text).width > maxW && size > 12);
     return measureCtx.font;
   }
-  function imageLayout(size) {
+  function imageLayout(size, S) {
+    var W = S.W, H = S.H;
     var cs = getComputedStyle(document.documentElement);
     function v(n) { return cs.getPropertyValue(n).trim(); }
     var c = { bg: v("--bg"), sea: v("--sea"), surface: v("--surface"), text: v("--text"), muted: v("--muted"), brand: v("--brand-link"),
       none: v("--land"), visited: v("--visited"), planning: v("--planning"), lived: v("--lived"), living: v("--living") };
     var cw = size.w, ch = size.h, wide = ch < cw * .6, story = ch > cw * 1.6, tall = size.name === "portrait";
-    var been = Object.keys(data).filter(function (k) { return (data[k] === "visited" || data[k] === "lived" || data[k] === "living") && byId[k]; }).length;
-    var headline = been ? "I've been to " + fmtNum(been) + (been === 1 ? " place" : " places") : "My travel map";
-    var items = grouped().map(function (g) { return { s: g.s, text: LABEL[g.s] + " " + fmtNum(g.names.length) }; });
+    var been = S.been, count = fmtNum(been) + " " + S.unit[been === 1 ? 0 : 1];
+    var headline = been ? S.lead + " " + count : S.empty;
+    var items = S.groups.map(function (g) { return { s: g.s, text: LABEL[g.s] + " " + fmtNum(g.names.length) }; });
     // Stories and Reels cover about 250 px at the top and bottom with their own controls.
     var safeTop = story ? 250 : wide ? 36 : 72, safeBottom = story ? 250 : wide ? 32 : 64, side = wide ? 48 : 64, innerW = cw - side * 2;
     var brandH = wide ? 34 : story ? 84 : tall ? 60 : 48, headH = wide ? 58 : story ? 300 : tall ? 120 : 92;
@@ -403,7 +422,7 @@
     L.texts.push({ t: "All Trips Considered", x: cw / 2, y: y + brandH / 2, font: "400 " + Math.round(brandH * .8) + "px " + SERIF, fill: c.brand, anchor: "middle" });
     y += brandH;
     if (story && been) {
-      var l1 = "I've been to", l2 = fmtNum(been) + (been === 1 ? " place" : " places");
+      var l1 = S.lead, l2 = count;
       L.texts.push({ t: l1, x: cw / 2, y: y + headH * .22, font: fitFont(l1, 700, 72, SANS, innerW), fill: c.text, anchor: "middle" });
       L.texts.push({ t: l2, x: cw / 2, y: y + headH * .66, font: fitFont(l2, 800, 150, SANS, innerW), fill: c.text, anchor: "middle" });
     } else {
@@ -430,7 +449,7 @@
     ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
   }
   // Paints a layout onto a canvas. scale > 1 gives a sharper image at the same layout.
-  function paintCanvas(L, scale) {
+  function paintCanvas(L, S, scale) {
     var c = L.c, m = L.map, canvas = document.createElement("canvas");
     canvas.width = Math.round(L.w * scale); canvas.height = Math.round(L.h * scale);
     var ctx = canvas.getContext("2d"); ctx.scale(scale, scale);
@@ -443,11 +462,12 @@
     ctx.save(); roundRect(ctx, m.x, m.y, m.w, m.h, m.r); ctx.clip();
     ctx.fillStyle = c.sea; ctx.fillRect(m.x, m.y, m.w, m.h);
     ctx.translate(m.ox, m.oy); ctx.scale(m.k, m.k);
-    var p = d3.geoPath(projection, ctx);
+    var p = d3.geoPath(S.projection, ctx);
     ctx.strokeStyle = c.surface; ctx.lineWidth = .6 / m.k;
-    countries.forEach(function (cn) { ctx.beginPath(); p(cn); ctx.fillStyle = c[data[cn.key] || "none"]; ctx.fill(); ctx.stroke(); });
-    markers.forEach(function (mk) {
-      var st = data[mk.d.key]; if (!st) return;
+    ctx.globalAlpha = .35; S.ctx.forEach(function (sh) { ctx.beginPath(); p(sh.f); ctx.fillStyle = c.none; ctx.fill(); ctx.stroke(); }); ctx.globalAlpha = 1;
+    S.shapes.forEach(function (sh) { ctx.beginPath(); p(sh.f); ctx.fillStyle = c[sh.s || "none"]; ctx.fill(); ctx.stroke(); });
+    S.dots.forEach(function (mk) {
+      var st = mk.s; if (!st) return;
       ctx.beginPath(); ctx.arc(mk.c[0], mk.c[1], m.dotR / m.k, 0, Math.PI * 2);
       ctx.fillStyle = c[st]; ctx.fill(); ctx.lineWidth = 1.5 / m.k; ctx.strokeStyle = c.surface; ctx.stroke();
     });
@@ -473,8 +493,8 @@
     }).join("") + "</style>";
   }).catch(function () {});
   // The same layout as an SVG file, so it stays sharp at any size.
-  function paintSvg(L) {
-    var c = L.c, m = L.map, sp = d3.geoPath(projection), o = [];
+  function paintSvg(L, S) {
+    var c = L.c, m = L.map, sp = d3.geoPath(S.projection), o = [];
     function a(t) { return esc(String(t)); }
     function fontAttrs(f) { var mm = /^(\d+) (\d+)px (.*)$/.exec(f); return 'font-weight="' + mm[1] + '" font-size="' + mm[2] + '" font-family="' + a(mm[3]) + '"'; }
     o.push('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + L.w + ' ' + L.h + '" width="1200" height="630">');
@@ -486,8 +506,9 @@
     L.texts.forEach(function (t) { o.push('<text x="' + t.x + '" y="' + t.y + '" text-anchor="' + t.anchor + '" dominant-baseline="central" ' + fontAttrs(t.font) + ' fill="' + t.fill + '">' + a(t.t) + '</text>'); });
     o.push('<rect x="' + m.x + '" y="' + m.y + '" width="' + m.w + '" height="' + m.h + '" rx="' + m.r + '" fill="' + c.sea + '" filter="url(#shadow)"/>');
     o.push('<g clip-path="url(#mapclip)"><g transform="translate(' + m.ox + ',' + m.oy + ') scale(' + m.k + ')" stroke="' + c.surface + '" stroke-width="' + (.6 / m.k) + '">');
-    countries.forEach(function (cn) { o.push('<path fill="' + c[data[cn.key] || "none"] + '" d="' + sp(cn) + '"><title>' + a(fullName(cn)) + '</title></path>'); });
-    markers.forEach(function (mk) { var st = data[mk.d.key]; if (st) o.push('<circle cx="' + mk.c[0] + '" cy="' + mk.c[1] + '" r="' + (m.dotR / m.k) + '" fill="' + c[st] + '" stroke-width="' + (1.5 / m.k) + '"><title>' + a(fullName(mk.d)) + '</title></circle>'); });
+    S.ctx.forEach(function (sh) { var d = sp(sh.f); if (d) o.push('<path fill="' + c.none + '" fill-opacity=".35" d="' + d + '"/>'); });
+    S.shapes.forEach(function (sh) { var d = sp(sh.f); if (d) o.push('<path fill="' + c[sh.s || "none"] + '" d="' + d + '"><title>' + a(sh.t) + '</title></path>'); });
+    S.dots.forEach(function (mk) { if (mk.s) o.push('<circle cx="' + mk.c[0] + '" cy="' + mk.c[1] + '" r="' + (m.dotR / m.k) + '" fill="' + c[mk.s] + '" stroke-width="' + (1.5 / m.k) + '"><title>' + a(mk.t) + '</title></circle>'); });
     o.push('</g></g>');
     L.chips.forEach(function (ch) {
       o.push('<rect x="' + ch.x + '" y="' + ch.y + '" width="' + ch.w + '" height="' + ch.h + '" rx="' + ch.h / 2 + '" fill="' + c.surface + '" stroke="' + ch.color + '" stroke-width="2"/>');
@@ -498,20 +519,20 @@
     o.push('</svg>');
     return new Blob([o.join("\n")], { type: "image/svg+xml" });
   }
-  function renderInstagram(size, done) {
-    if (!pathsSel) return;
+  function renderInstagram(size, S, done) {
+    if (!S.ready) return;
     // JPEG keeps files small for posting; Instagram converts PNG to JPEG anyway.
-    paintCanvas(imageLayout(size), 1).toBlob(done, "image/jpeg", .92);
+    paintCanvas(imageLayout(size, S), S, 1).toBlob(done, "image/jpeg", .92);
   }
   // Download uses the same design as Share, in the wide 1.91:1 shape that suits most screens and posts.
   // Saved at 1200 × 630, the most common size for wide images and link previews.
   var DOWNLOAD = { w: 1080, h: 567, name: "landscape" }, DOWNLOAD_SCALE = 1200 / 1080;
-  function downloadImage(fmt) {
-    if (!pathsSel) return;
-    var L = imageLayout(DOWNLOAD);
-    if (fmt === "svg") { saveBlob(paintSvg(L), "my-maps.svg"); return; }
+  function downloadImage(fmt, S) {
+    if (!S.ready) return;
+    var L = imageLayout(DOWNLOAD, S);
+    if (fmt === "svg") { saveBlob(paintSvg(L, S), S.image + ".svg"); return; }
     var jpg = fmt === "jpg";
-    paintCanvas(L, DOWNLOAD_SCALE).toBlob(function (b) { saveBlob(b, "my-maps." + fmt); }, jpg ? "image/jpeg" : "image/png", jpg ? 0.92 : undefined);
+    paintCanvas(L, S, DOWNLOAD_SCALE).toBlob(function (b) { if (!b) { toast("Couldn't make the file. Close other tabs or apps and try again."); return; } saveBlob(b, S.image + "." + fmt); }, jpg ? "image/jpeg" : "image/png", jpg ? 0.92 : undefined);
   }
   // Hands a finished file to the share sheet on phones, or downloads it elsewhere.
   function deliver(blob, name, label, mime) {
@@ -522,13 +543,14 @@
       navigator.share({ files: [file], title: "My Maps" }).catch(function (e) { if (!e || e.name !== "AbortError") saved(); });
     } else saved();
   }
-  function shareInstagram(key) {
+  function shareInstagram(key, S) {
+    if (!S.ready) return;
     var size = IG[key], dims = size.w + " × " + size.h;
     if (window.MyMapsDecor && window.MyMapsDecor.active() && videoType()) {
       if (videoBusy) return; videoBusy = true;
-      recordVideo(imageLayout(size), function (blob, ext) {
+      recordVideo(imageLayout(size, S), S, function (blob, ext) {
         videoBusy = false;
-        var name = "my-maps-instagram-" + size.name + "." + ext, mime = blob.type;
+        var name = S.image + "-instagram-" + size.name + "." + ext, mime = blob.type;
         // Recording takes a few seconds, so the share sheet needs a fresh tap to open.
         if (window.File && navigator.canShare && navigator.canShare({ files: [new File([blob], name, { type: mime })] })) {
           videoToast("Your " + dims + " video is ready.", [
@@ -536,20 +558,25 @@
             { label: "Close", run: function () {} }
           ]);
         } else { videoToast(""); deliver(blob, name, dims + " video", mime); }
-      }, function () { videoBusy = false; videoToast(""); shareImage(size); });
+      }, function () { videoBusy = false; videoToast(""); shareImage(size, S); });
       return;
     }
-    shareImage(size);
+    shareImage(size, S);
   }
-  function shareImage(size) {
-    renderInstagram(size, function (blob) {
-      deliver(blob, "my-maps-instagram-" + size.name + ".jpg", size.w + " × " + size.h + " image", "image/jpeg");
+  function shareImage(size, S) {
+    renderInstagram(size, S, function (blob) {
+      deliver(blob, S.image + "-instagram-" + size.name + ".jpg", size.w + " × " + size.h + " image", "image/jpeg");
     });
   }
-  function share(target) {
-    if (IG[target]) shareInstagram(target);
-  }
-  setupMenu("share-map", "share-menu", share);
+  setupMenu("share-map", "share-menu", function (target) { if (IG[target]) shareInstagram(target, worldSource()); });
+  // The Region and Country tabs use the same menus with their own ids (prefix + "-export-list" and so on).
+  window.MyMapsOutput = {
+    setup: function (prefix, source) {
+      setupMenu(prefix + "-export-list", prefix + "-export-menu", function (fmt) { exportList(fmt, source()); });
+      setupMenu(prefix + "-download-image", prefix + "-image-menu", function (fmt) { downloadImage(fmt, source()); });
+      setupMenu(prefix + "-share-map", prefix + "-share-menu", function (target) { if (IG[target]) shareInstagram(target, source()); });
+    }
+  };
   document.addEventListener("click", function () { menus.forEach(function (m) { m(); }); });
 
   // Search

@@ -22,7 +22,7 @@ Live site: https://mymaps.alltripsconsidered.com/
 - **Region:** Search for or choose one of 6 continents: Africa, North America, South America, Asia, Europe and Oceania. The map shows its countries, with neighbors drawn faintly for context. Marks here are the same as on the World map. Typing a country's name finds its continent. Continents come from the UN M49 groupings in Unicode CLDR. Places with no country code, such as disputed areas, join the continent of the nearest country.
 - **Country:** Search for or choose a country, as in the World search, then mark its states, provinces or regions with the same four statuses. 215 places have region maps. The list opens with the country you looked at last, or the one you live in. With the box empty, countries already on your maps are listed first.
 - **Shortcut:** When you select a country on the World map, a "See its states" button opens its map. The button names the country's regions, such as provinces or prefectures.
-- **Saving:** Region marks are saved in this browser under `my-maps-regions`, separately from the world marks. "Reset this country" clears one country only. Download, Share and Export cover the World map only.
+- **Saving:** Region marks are saved in this browser under `my-maps-regions`, separately from the world marks. "Reset all" on this tab clears the current country only.
 - **Map fit:** Each map is fitted to the country's main area. Far-off small islands stay on the map and can be reached by zooming out of frame. The United States uses an inset layout for Alaska and Hawaii.
 
 ### Places on the map
@@ -32,6 +32,8 @@ Live site: https://mymaps.alltripsconsidered.com/
 - **Disputed areas:** Places such as Crimea, the Golan Heights and Abkhazia are separate entries. Each shows a note about who administers it and who claims it. Flags and notes follow the position of the United Nations where it has one.
 
 ### Export, download and share
+
+Each tab has its own Reset all, Export, Download and Share. They cover the map on that tab: the whole world, one continent, or one country's regions. On the Region tab, Reset all clears that continent's countries, which also clears them on the World map.
 
 - **Export:** Save your list as CSV, JSON or TXT.
 - **Download:** Save the map as JPG, PNG or SVG in the same design as the Share images: a headline with the number of places you have been to, the map, your status counts and the site address, in the wide 1.91:1 shape. All three are 1200 × 630, the most common size for wide images and link previews. The SVG also scales to any size and carries its own copy of the title font.
