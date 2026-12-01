@@ -7,7 +7,7 @@
   var LABEL = { visited: "Visited", planning: "Planning", lived: "Lived", living: "Living" };
   var LEDE = {
     world: "Tap a country or search for it, then mark it as Visited, Planning, Lived or Living.",
-    region: "Choose a continent, then tap its countries to mark them. Marks are shared with the World map.",
+    region: "Choose a continent or region, then tap its countries to mark them. Marks are shared with the World map.",
     countries: "Choose a country, then tap its states, provinces or regions to mark them."
   };
   function get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }

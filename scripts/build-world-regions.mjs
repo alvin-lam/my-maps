@@ -22,14 +22,23 @@ const coded = Object.keys(places).filter((k) => places[k].c2);
 const codeOf = (k) => places[k].c2 || places[coded.reduce((a, b) => (d3.geoDistance(centroid[k], centroid[b]) < d3.geoDistance(centroid[k], centroid[a]) ? b : a))].c2;
 const code = Object.fromEntries(Object.keys(places).map((k) => [k, codeOf(k)]));
 
-const NAMES = {};
-const CONTINENTS = ["002", "003", "005", "142", "150", "009"];
+// The 6 continents, each followed by its UN M49 subregions (UN names, which differ from CLDR's in places).
+// "p" names the continent a subregion belongs to, so the Region tab can group them.
+const NAMES = { "035": "South-eastern Asia", "053": "Australia and New Zealand", "057": "Micronesia" };
+const TREE = [
+  ["002", ["015", "202", "014", "017", "018", "011"]],
+  ["003", ["021", "013", "029"]],
+  ["005", []],
+  ["142", ["143", "030", "035", "034", "145"]],
+  ["150", ["151", "154", "039", "155"]],
+  ["009", ["053", "054", "057", "061"]]
+];
 const out = [];
-for (const [group, ids] of [["Continents", CONTINENTS]]) {
-  for (const id of ids) {
+for (const [cont, subs] of TREE) {
+  for (const id of [cont].concat(subs)) {
     const set = new Set(codesIn(id));
     const keys = Object.keys(places).filter((k) => set.has(code[k]));
-    if (keys.length) out.push({ id, n: NAMES[id] || en[id], g: group, k: keys });
+    if (keys.length) out.push(id === cont ? { id, n: NAMES[id] || en[id], g: "Continents", k: keys } : { id, n: NAMES[id] || en[id], g: "Subregions", p: cont, k: keys });
   }
 }
 writeFileSync(new URL("../docs/data/world-regions.json", import.meta.url), JSON.stringify(out));

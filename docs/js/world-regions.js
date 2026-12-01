@@ -6,7 +6,9 @@
   var STATUSES = ["visited", "planning", "lived", "living"];
   var LABEL = { visited: "Visited", planning: "Planning", lived: "Lived", living: "Living" };
   // Europe includes Russia, so it is fitted to a box and all of Siberia does not shrink the map.
-  var BOX = { "150": [[-25, 34], [45, 71]] };
+  var BOX = { "150": [[-25, 34], [45, 71]], "151": [[12, 41], [60, 70]] };
+  // Pacific island regions straddle the 180° line and are framed by their island groups (see open).
+  var PACIFIC = { "054": 1, "057": 1, "061": 1 };
   var $ = function (id) { return document.getElementById(id); };
   function get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
   function set(k, v) { try { localStorage.setItem(k, v); return true; } catch (e) { return false; } }
@@ -59,7 +61,7 @@
     Promise.all(["data/world-regions.json", "data/world.json", "data/places.json"].map(function (u) { return fetch(u).then(function (r) { return r.json(); }); }))
       .then(function (res) {
         groups = res[0]; places = res[2];
-        groups.forEach(function (r) { r.k.forEach(function (k) { if (!contOf[k]) contOf[k] = r; }); });
+        groups.forEach(function (r) { if (r.g === "Continents") r.k.forEach(function (k) { if (!contOf[k]) contOf[k] = r; }); });
         features = topojson.feature(res[1], res[1].objects.places).features;
         features.forEach(function (f) { rewind(f); byKey[f.id] = f; });
         draw();
@@ -109,7 +111,7 @@
       .on("click", function (e, d) { tap(d.id); })
       .on("keydown", function (e, d) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); tap(d.id); } })
       .on("mousemove", function (e, d) {
-        var c = contOf[d.id], zoomedIn = current && c === current;
+        var c = contOf[d.id], zoomedIn = current && inRegion[d.id];
         if (!zoomedIn && c !== hoverCont) { hoverCont = c; render(); }
         tip.textContent = zoomedIn ? name(d.id) + (data[d.id] ? " · " + LABEL[data[d.id]] : "") + (places[d.id] && places[d.id].note ? " · " + places[d.id].note : "")
           : (c ? c.n + " · tap to zoom in" : name(d.id));
@@ -122,7 +124,7 @@
   // A tap on a country in the continent in view opens its chooser.
   function tap(id) {
     var c = contOf[id];
-    if (current && c === current) choose(id);
+    if (current && inRegion[id]) choose(id);
     else if (c) open(c, true);
   }
   // Fit the view to the region's main area: its large parts, plus small ones near the largest.
@@ -161,14 +163,37 @@
     // Zoom the world map to the continent. Parts that cross the 180° line are skipped, since they stretch across the whole map.
     var x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
     // Oceania's islands spread across the 180° line, so it uses its main area; Europe uses its box; the rest use every country whole.
-    var shapes = fit.fc.type === "MultiPoint" ? [fit.fc] : r.id === "009" ? fit.fc.features : list;
-    shapes.forEach(function (f) {
+    var shapes = fit.fc.type === "MultiPoint" ? [fit.fc] : r.id === "009" || r.id === "053" ? fit.fc.features : list;
+    // Pacific regions are mostly small islands on both sides of the map's edges. Frame the centers of their
+    // island groups on the side that has more of them, so one far-flung island does not stretch the view.
+    if (PACIFIC[r.id]) {
+      var pts = [[], []];
+      list.forEach(function (f) {
+        var gm = f.geometry; if (!gm) return;
+        (gm.type === "Polygon" ? [gm.coordinates] : gm.coordinates).forEach(function (c) {
+          var xy = wproj(d3.geoCentroid({ type: "Polygon", coordinates: c }));
+          if (xy && isFinite(xy[0])) pts[xy[0] < W / 2 ? 0 : 1].push(xy);
+        });
+      });
+      var side = pts[0].length >= pts[1].length ? pts[0] : pts[1];
+      // Drop the farthest tenth on each axis, then frame the rest.
+      var xs = side.map(function (q) { return q[0]; }).sort(d3.ascending), ys = side.map(function (q) { return q[1]; }).sort(d3.ascending);
+      var lo = function (v) { return v[Math.floor(v.length * 0.05)]; }, hi = function (v) { return v[Math.ceil(v.length * 0.95) - 1]; };
+      var px0 = lo(xs) - 20, px1 = hi(xs) + 20, py0 = lo(ys) - 20, py1 = hi(ys) + 20;
+      var pk = Math.max(1, Math.min(24, 0.92 / Math.max((px1 - px0) / W, (py1 - py0) / H)));
+      var pt = d3.zoomIdentity.translate(W / 2, H / 2).scale(pk).translate(-(px0 + px1) / 2, -(py0 + py1) / 2);
+      (animate ? svg.transition().duration(750) : svg).call(zoom.transform, pt);
+      shapes = null;
+    }
+    if (shapes) shapes.forEach(function (f) {
       var bb = wpath.bounds(f); if (!isFinite(bb[0][0]) || bb[1][0] - bb[0][0] > W / 2) return;
       x0 = Math.min(x0, bb[0][0]); y0 = Math.min(y0, bb[0][1]); x1 = Math.max(x1, bb[1][0]); y1 = Math.max(y1, bb[1][1]);
     });
-    var k = Math.max(1, Math.min(24, 0.92 / Math.max((x1 - x0) / W, (y1 - y0) / H)));
-    var t = d3.zoomIdentity.translate(W / 2, H / 2).scale(k).translate(-(x0 + x1) / 2, -(y0 + y1) / 2);
-    (animate ? svg.transition().duration(750) : svg).call(zoom.transform, t);
+    if (shapes) {
+      var k = Math.max(1, Math.min(24, 0.92 / Math.max((x1 - x0) / W, (y1 - y0) / H)));
+      var t = d3.zoomIdentity.translate(W / 2, H / 2).scale(k).translate(-(x0 + x1) / 2, -(y0 + y1) / 2);
+      (animate ? svg.transition().duration(750) : svg).call(zoom.transform, t);
+    }
     // Downloads and shares get their own projection, fitted to the continent.
     var bb = d3.geoBounds(fit.fc), lat0 = Math.max(-75, bb[0][1]), lat1 = Math.min(80, bb[1][1]);
     var projection = (Math.abs(lat0 + lat1) < 10 ? d3.geoEquirectangular() : d3.geoConicEqualArea().parallels([lat0 + (lat1 - lat0) / 6, lat1 - (lat1 - lat0) / 6]))
@@ -233,7 +258,7 @@
     // On the whole world, every country shows its status, and the continent under the pointer is highlighted.
     if (pathsSel) pathsSel.attr("class", function (d) {
       var circle = this.tagName === "circle", c = contOf[d.id];
-      if (current && c !== current) return "ctx ctx-live" + (circle ? " ctx-dot" : "");
+      if (current && !inRegion[d.id]) return "ctx ctx-live" + (circle ? " ctx-dot" : "");
       return "country" + (circle ? " marker" : "") + (data[d.id] ? " " + data[d.id] : "") + (d.id === selectedId ? " selected" : "") + (!current && hoverCont && c === hoverCont ? " hl" : "");
     });
     var where = current ? current.n : "the world";
@@ -295,10 +320,10 @@
   // ---- Region picker: a searchable drop-down like the World search ----
   var input = $("wr-search"), list = $("wr-results"), clearBtn = $("wr-clear"), toggleBtn = $("wr-toggle"), matches = [], active = -1;
   function showCurrent() { input.value = current ? current.n : ""; clearBtn.hidden = !input.value; }
-  $("wr-search").placeholder = "Find a continent…";
+  $("wr-search").placeholder = "Find a continent or region…";
   function setOpen(o) {
     list.hidden = !o; input.setAttribute("aria-expanded", String(o)); toggleBtn.setAttribute("aria-expanded", String(o));
-    toggleBtn.setAttribute("aria-label", o ? "Hide the list" : "Show all continents");
+    toggleBtn.setAttribute("aria-label", o ? "Hide the list" : "Show all regions");
   }
   function norm(s) { return s.normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/\./g, "").toLowerCase(); }
   function showResults() {
@@ -308,10 +333,15 @@
     var hitCountry = function (r) { return r.k.some(function (k) { return places[k] && norm(places[k].n) === q; }); };
     var found = groups.filter(function (r) { return !q || norm(r.n).indexOf(q) !== -1 || hitCountry(r); });
     matches = []; list.replaceChildren();
-    [found].forEach(function (items) {
+    // Grouped by continent: a heading, the continent itself, then its UN subregions.
+    groups.filter(function (r) { return r.g === "Continents"; }).forEach(function (cont) {
+      var items = found.filter(function (r) { return r === cont || r.p === cont.id; });
+      if (!items.length) return;
+      var h = document.createElement("li"); h.className = "r-group"; h.setAttribute("role", "presentation"); h.textContent = cont.n; list.appendChild(h);
       items.forEach(function (r) {
         var i = matches.length; matches.push(r);
         var li = document.createElement("li"); li.id = "wr-opt-" + i; li.setAttribute("role", "option");
+        if (r.p) li.className = "r-sub";
         var s1 = document.createElement("span"); s1.className = "r-en"; s1.textContent = r.n; li.appendChild(s1);
         var been = r.k.filter(function (k) { return data[k] === "visited" || data[k] === "lived" || data[k] === "living"; }).length;
         var s2 = document.createElement("span"); s2.className = "r-local"; s2.textContent = fmtNum(been) + " of " + fmtNum(r.k.length); li.appendChild(s2);
@@ -319,10 +349,10 @@
         list.appendChild(li);
       });
     });
-    if (!matches.length) { var li = document.createElement("li"); li.className = "empty"; li.textContent = "No matching continent"; list.appendChild(li); }
+    if (!matches.length) { var li = document.createElement("li"); li.className = "empty"; li.textContent = "No matching region"; list.appendChild(li); }
     active = q && matches.length ? 0 : -1;
     highlight(); setOpen(true); list.scrollTop = 0;
-    $("wr-status").textContent = matches.length ? fmtNum(matches.length) + (matches.length === 1 ? " continent" : " continents") : "No matching continent";
+    $("wr-status").textContent = matches.length ? fmtNum(matches.length) + (matches.length === 1 ? " region" : " regions") : "No matching region";
   }
   function highlight() {
     list.querySelectorAll("[role=option]").forEach(function (li) { li.setAttribute("aria-selected", String(li.id === "wr-opt-" + active)); });
