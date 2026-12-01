@@ -89,7 +89,7 @@
   // ⟲ goes back to the whole world.
   $("wr-zoom-reset").addEventListener("click", function () { overview(true); });
   // A tap on the sea (not on any country) also goes back to the whole world. Dragging the map does not count as a tap.
-  svg.on("click.overview", function (e) { if (current && e.target === svg.node()) overview(true); });
+  svg.on("click.overview", function (e) { if (e.target === svg.node()) overview(true); });
 
   function draw() {
     wproj.fitExtent([[6, 6], [W - 6, H - 6]], { type: "FeatureCollection", features: features });
@@ -290,7 +290,7 @@
 
   // ---- Region picker: a searchable drop-down like the World search ----
   var input = $("wr-search"), list = $("wr-results"), clearBtn = $("wr-clear"), toggleBtn = $("wr-toggle"), matches = [], active = -1;
-  function showCurrent() { input.value = current ? current.n : ""; clearBtn.hidden = true; }
+  function showCurrent() { input.value = current ? current.n : ""; clearBtn.hidden = !input.value; }
   $("wr-search").placeholder = "Find a continent…";
   function setOpen(o) {
     list.hidden = !o; input.setAttribute("aria-expanded", String(o)); toggleBtn.setAttribute("aria-expanded", String(o));
@@ -299,7 +299,7 @@
   function norm(s) { return s.normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/\./g, "").toLowerCase(); }
   function showResults() {
     var raw = current && input.value === current.n ? "" : input.value, q = norm(raw.trim());
-    clearBtn.hidden = !raw;
+    clearBtn.hidden = !input.value;
     // A region matches its own name, or a country in it, so "Peru" finds South America.
     var hitCountry = function (r) { return r.k.some(function (k) { return places[k] && norm(places[k].n) === q; }); };
     var found = groups.filter(function (r) { return !q || norm(r.n).indexOf(q) !== -1 || hitCountry(r); });

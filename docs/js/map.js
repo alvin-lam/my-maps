@@ -83,6 +83,12 @@
     g.selectAll("circle.marker").attr("r", markerR(e.transform.k));
   });
   svg.call(zoom).on("dblclick.zoom", null);
+  // A tap on the sea (not on a country) zooms back out and closes the chooser. Dragging the map does not count.
+  svg.on("click.empty", function (e) {
+    if (e.target !== svg.node()) return;
+    svg.transition().duration(600).call(zoom.transform, d3.zoomIdentity);
+    if (selectedId) closeChooser();
+  });
   window.addEventListener("resize", function () { g.selectAll("circle.marker").attr("r", markerR(d3.zoomTransform(svg.node()).k)); });
   svg.attr("viewBox", "0 0 " + W + " " + H).attr("preserveAspectRatio", "xMidYMid meet");
   var projection = d3.geoNaturalEarth1();

@@ -30,18 +30,47 @@ const shapes = topojsonClient.feature(world, world.objects.places).features.map(
   return { key: f.id, f, b: d3.geoBounds(f), c2: (places[f.id] || {}).c2 };
 });
 const inBox = (b, [x, y]) => y >= b[0][1] && y <= b[1][1] && (b[0][0] <= b[1][0] ? x >= b[0][0] && x <= b[1][0] : x >= b[0][0] || x <= b[1][0]);
+const codes = new Set(shapes.map((s) => s.c2).filter(Boolean));
+const byC3 = {}; for (const k in places) if (places[k].c3 && places[k].c2) byC3[places[k].c3] = places[k].c2;
 function placeOf(region) {
-  const pt = d3.geoCentroid(region), c2 = region.properties.iso_a2;
-  const hits = shapes.filter((s) => inBox(s.b, pt) && d3.geoContains(s.f, pt));
-  if (hits.length) return (hits.find((s) => s.c2 === c2) || hits[0]).key;
-  // A centroid in the sea, such as a ring of islands: fall back to the country code.
+  // A territory's regions can carry the parent's code (Bonaire is "NL"), but their ISO 3166-2 code names
+  // the territory (NL-BQ1), so that code is used when it matches a place on the map.
+  // Only codes ending in a digit are read this way, since "US-CA" is California, not Canada.
+  // Natural Earth's own territory field (gu_a3, such as GLP for Guadeloupe) is used the same way.
+  const sub = /^[A-Z]{2}-([A-Z]{2})\d+$/.exec(region.properties.iso_3166_2 || ""), gu = byC3[region.properties.gu_a3];
+  const rb = d3.geoBounds(region), center = d3.geoCentroid(region);
+  const c2 = sub && codes.has(sub[1]) ? sub[1] : gu || region.properties.iso_a2;
+  const near = shapes.filter((s) => !(s.b[1][1] < rb[0][1] - 1 || s.b[0][1] > rb[1][1] + 1));
+  // 1. A disputed area (such as Crimea) takes a region only when it holds the region's center.
+  const disputed = near.find((s) => places[s.key] && places[s.key].note && inBox(s.b, center) && d3.geoContains(s.f, center));
+  if (disputed) return disputed.key;
+  // 2. Otherwise the region's own country, or a territory with no code of its own (such as the Canary Islands),
+  //    whichever holds most of its corner points. A region's center can fall in the sea (a ring of islands),
+  //    but its points lie on land; holding the center counts for half, since edge points can fall just outside
+  //    a simplified coastline. A region never moves to a different country, so enclaves such as
+  //    Guantánamo Bay or the UK's bases in Cyprus stay off other countries' maps.
+  const pts = [];
+  (function walk(c) { if (typeof c[0] === "number") pts.push(c); else c.forEach(walk); })(region.geometry.coordinates);
+  const step = Math.max(1, Math.floor(pts.length / 60)), sample = pts.filter((_, i) => i % step === 0);
+  let best = null, bestN = 0;
+  for (const s of near) {
+    if (!(s.c2 === c2 || (!s.c2 && !(places[s.key] && places[s.key].note)))) continue;
+    let n = sample.filter((pt) => inBox(s.b, pt) && d3.geoContains(s.f, pt)).length;
+    if (inBox(s.b, center) && d3.geoContains(s.f, center)) n += sample.length / 2;
+    if (n > bestN || (n === bestN && n > 0 && s.c2 === c2)) { best = s; bestN = n; }
+  }
+  if (best) return best.key;
+  // 3. Last, the country's own place, for small islands that simplified shapes miss. Overseas parts with
+  //    their own place, such as French Guiana, already carry that place's code, so they are not added here.
   const same = shapes.filter((s) => s.c2 === c2);
-  return same.length === 1 ? same[0].key : null;
+  if (same.length === 1) return same[0].key;
+  return null;
 }
 
 const groups = new Map();
 for (const r of admin1) {
   if (!r.properties.name_en && !r.properties.name) continue; // empty placeholders in Natural Earth, with no area
+  if (r.properties.name === "Svalbard") continue; // its own place on the world map, so not part of Norway's
   const key = placeOf(r);
   if (!key) continue;
   if (!groups.has(key)) groups.set(key, []);
@@ -65,7 +94,7 @@ function kind(list) {
 // has at least as many first-level divisions, its sharper, more current shapes are used instead.
 // Downloads are kept in scripts/source/geoboundaries/ (ignored by Git) and reused on later builds.
 const SMALL_KM2 = 50000, EARTH_KM2 = 6371 * 6371;
-const KIND = { LUX: "Cantons" }; // where geoBoundaries' divisions differ in kind from Natural Earth's
+const KIND = { LUX: "Cantons", GUM: "Villages", PRI: "Municipalities", MCO: "Wards" }; // where geoBoundaries' divisions differ in kind from Natural Earth's
 const GB = new URL("./source/geoboundaries/", import.meta.url);
 mkdirSync(GB, { recursive: true });
 async function cached(name, url) {
@@ -91,13 +120,15 @@ for (const s of shapes) {
   // Only places that are a whole country, not a territory split off one.
   if (Object.keys(places).filter((k) => places[k].c3 === p.c3).length > 1) continue;
   try {
-    const meta = await cached(p.c3 + ".meta.json", "https://www.geoboundaries.org/api/current/gbOpen/" + p.c3 + "/ADM1/");
+    let meta = await cached(p.c3 + ".meta.json", "https://www.geoboundaries.org/api/current/gbOpen/" + p.c3 + "/ADM1/").catch(() => null);
+    // Some territories, such as Guam, Monaco and Puerto Rico, have their divisions one level down.
+    if (!meta || Number(meta.admUnitCount) < 2) meta = await cached(p.c3 + ".adm2.meta.json", "https://www.geoboundaries.org/api/current/gbOpen/" + p.c3 + "/ADM2/");
     const ne = (groups.get(s.key) || []).length;
     if (!(Number(meta.admUnitCount) >= Math.max(2, ne))) continue;
     // Only licenses that let the site publish the result with a credit line: public domain, CC0, CC BY and ODbL.
     // Share-alike and other custom licenses are skipped, and those countries keep Natural Earth's shapes.
     if (!/^(Public Domain|CC0|Creative Commons Attribution [0-9]|Creative Commons Attribution 4\.0|Open Data Commons Open Database)/i.test(meta.boundaryLicense) || /ShareAlike/i.test(meta.boundaryLicense)) continue;
-    const gj = await cached(p.c3 + ".geojson", meta.simplifiedGeometryGeoJSON);
+    const gj = await cached(p.c3 + (meta.boundaryType === "ADM2" ? ".adm2" : "") + ".geojson", meta.simplifiedGeometryGeoJSON);
     const feats = gj.features.filter((f) => f.geometry).map((f, i) => {
       const g = f.geometry, polys = rewind(g.type === "Polygon" ? [g.coordinates] : g.coordinates);
       const id = "gb-" + (f.properties.shapeISO || f.properties.shapeName || i).toString().replace(/\s+/g, "-");
@@ -120,7 +151,7 @@ const FIX = {
   "HKG-5167": ["Yuen Long", "元朗區"], "HKG-5168": ["North", "北區"], "HKG-5169": ["Tai Po", "大埔區"],
   "HKG-5163": ["Sha Tin", "沙田區"], "HKG-5162": ["Sai Kung", "西貢區"], "HKG-5170": ["Islands", "離島區"]
 };
-const KIND_BY_KEY = { "344": "Districts" };
+const KIND_BY_KEY = { "344": "Districts", "x-Canary Islands": "Provinces" };
 
 const OUT = new URL("../docs/data/regions/", import.meta.url);
 rmSync(OUT, { recursive: true, force: true }); mkdirSync(OUT, { recursive: true });

@@ -89,7 +89,7 @@
     mine = keys.filter(function (k) { return (world[k] && world[k] !== "planning") || (data[k] && Object.keys(data[k]).length); });
     return { keys: keys, mine: mine, world: world };
   }
-  function showCurrent() { input.value = current ? placeName(current) : ""; clearBtn.hidden = true; }
+  function showCurrent() { input.value = current ? placeName(current) : ""; clearBtn.hidden = !input.value; }
   function setOpen(open) {
     list.hidden = !open; input.setAttribute("aria-expanded", String(open)); toggleBtn.setAttribute("aria-expanded", String(open));
     toggleBtn.setAttribute("aria-label", open ? "Hide the list" : "Show all countries");
@@ -99,7 +99,7 @@
     fillPicker();
     var raw = input.value === placeName(current || "") ? "" : input.value;
     var q = norm(raw.trim()).replace(/(^|\s)st\.?(\s|$)/g, "$1saint$2").trim();
-    clearBtn.hidden = !raw;
+    clearBtn.hidden = !input.value;
     var names = function (k) { var p = places[k]; return (p.a || []).concat(p.l || []); };
     var hit = function (k) { var p = places[k]; return norm(p.n).indexOf(q) !== -1 || names(k).some(function (n) { return norm(n).indexOf(q) !== -1; }) || (p.c2 && (norm(p.c2) === q || norm(p.c3) === q)); };
     var rank = function (k) {
@@ -187,6 +187,12 @@
     })
     .on("zoom", function (e) { g.attr("transform", e.transform); wrap.classList.toggle("zoomed", e.transform.k > 1); });
   svg.call(zoom).on("dblclick.zoom", null);
+  // A tap on the sea (not on a region) zooms back out and closes the chooser. Dragging the map does not count.
+  svg.on("click.empty", function (e) {
+    if (e.target !== svg.node()) return;
+    svg.transition().duration(600).call(zoom.transform, d3.zoomIdentity);
+    if (selectedId) closeChooser();
+  });
   $("rg-zoom-in").addEventListener("click", function () { svg.transition().call(zoom.scaleBy, 1.6); });
   $("rg-zoom-out").addEventListener("click", function () { svg.transition().call(zoom.scaleBy, 1 / 1.6); });
   $("rg-zoom-reset").addEventListener("click", function () { svg.transition().call(zoom.transform, d3.zoomIdentity); });

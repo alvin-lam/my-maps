@@ -19,8 +19,10 @@ Live site: https://mymaps.alltripsconsidered.com/
 ### World, Region and Country tabs
 
 - **World:** The world map, with every country, territory and disputed area.
-- **Region:** The tab opens on the whole world. Tap any country, or search for or choose one of 6 continents (Africa, North America, South America, Asia, Europe and Oceania), and the map zooms to that continent. Its countries can then be marked, and the rest are drawn faintly; tapping a faint country zooms to its continent. ⟲, or a tap on the sea, returns to the whole world. Marks here are the same as on the World map. Typing a country's name finds its continent. Continents come from the UN M49 groupings in Unicode CLDR. Places with no country code, such as disputed areas, join the continent of the nearest country.
-- **Country:** Search for or choose a country, as in the World search, then mark its states, provinces or regions with the same four statuses. A second search box below it lists that country's areas. Picking one zooms the map to it and opens its chooser. 217 places have region maps. The country list opens with the country you looked at last, or the one you live in. With the box empty, countries already on your maps are listed first, except ones marked only as Planning.
+- **Region:** The tab opens on the whole world. Tap any country, or search for or choose one of 6 continents (Africa, North America, South America, Asia, Europe and Oceania), and the map zooms to that continent. Its countries can then be marked, and the rest are drawn faintly; tapping a faint country zooms to its continent. ⟲, or a tap on the sea, returns to the whole world.
+- **Zooming out:** On every map, a tap on an empty area (the sea) zooms back out and closes the chooser. Dragging the map does not count as a tap.
+- **Clearing a search:** Every search box shows × whenever it has text, including the selected continent or country; it clears the box and opens the full list. Marks here are the same as on the World map. Typing a country's name finds its continent. Continents come from the UN M49 groupings in Unicode CLDR. Places with no country code, such as disputed areas, join the continent of the nearest country.
+- **Country:** Search for or choose a country, as in the World search, then mark its states, provinces or regions with the same four statuses. A second search box below it lists that country's areas. Picking one zooms the map to it and opens its chooser. 222 places have region maps. The country list opens with the country you looked at last, or the one you live in. With the box empty, countries already on your maps are listed first, except ones marked only as Planning.
 - **Shortcut:** When you select a country on the World map, a "See its states" button opens its map. The button names the country's regions, such as provinces or prefectures.
 - **Saving:** Region marks are saved in this browser under `my-maps-regions`, separately from the world marks. "Reset all" on this tab clears the current country only.
 - **Map fit:** Each map is fitted to the country's main area. Far-off small islands stay on the map and can be reached by zooming out of frame. The United States uses an inset layout for Alaska and Hawaii.
@@ -195,7 +197,7 @@ Update `docs/privacy.html` before adding anything that collects information, suc
 
 The service worker caches the site for offline use. When any cached file changes, raise `VERSION` in `docs/sw.js`. This changes the cache name (`my-maps-shell-` plus the version), so installed copies download the update and offer a Reload button. When you add a file that should work offline, add it to `SHELL_FILES` in the same file.
 
-The Country tab's maps are saved in a separate cache, `my-maps-regions-` plus `REGIONS_VERSION`. All 217 maps (about 6 MB) download in the background when the app installs, so every country works offline. Files already saved are skipped, so a `VERSION` bump does not download them again. Raise `REGIONS_VERSION` only after rebuilding `docs/data/regions/`.
+The Country tab's maps are saved in a separate cache, `my-maps-regions-` plus `REGIONS_VERSION`. All 222 maps (about 6 MB) download in the background when the app installs, so every country works offline. Files already saved are skipped, so a `VERSION` bump does not download them again. Raise `REGIONS_VERSION` only after rebuilding `docs/data/regions/`.
 
 ## Security
 
@@ -243,7 +245,7 @@ GitHub Pages publishes the `/docs` folder of the `prod` branch (**Settings > Pag
   - [TopoJSON Client](https://github.com/topojson/topojson-client) 3.1.0 for reading the map shapes.
 - **Country names in other languages:** [Unicode CLDR](https://cldr.unicode.org) 49, under the Unicode License (`docs/vendor/licenses/unicode-cldr.txt`).
 - **Map data:** Country borders come from [World Atlas](https://github.com/topojson/world-atlas) 2.0.2, and disputed area outlines and state and province borders come from [Natural Earth](https://www.naturalearthdata.com) 5.1.2. Both are in the public domain.
-- **Small countries' regions:** 52 countries under 50,000 km² use sharper, more current divisions from [geoBoundaries](https://www.geoboundaries.org) (Runfola et al. 2020, PLOS ONE 15(4): e0231866). Only public domain, CC0, CC BY and ODbL sources are used; share-alike and custom licenses are skipped. Each country's source and license is listed in `docs/data/regions/SOURCES.txt`, and the files from ODbL sources are available under the Open Database License 1.0.
+- **Small countries' regions:** 58 countries and territories under 50,000 km² use sharper, more current divisions from [geoBoundaries](https://www.geoboundaries.org) (Runfola et al. 2020, PLOS ONE 15(4): e0231866). Only public domain, CC0, CC BY and ODbL sources are used; share-alike and custom licenses are skipped. Each country's source and license is listed in `docs/data/regions/SOURCES.txt`, and the files from ODbL sources are available under the Open Database License 1.0.
 - **Hong Kong:** The 18 districts use the Hong Kong government's official English and Chinese names.
 
 <p align="center">
