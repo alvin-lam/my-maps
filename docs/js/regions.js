@@ -250,6 +250,12 @@
       view = { projection: projection, features: fc.features, key: key };
       regions = fc.features.slice().sort(function (a, b) { return byName(a.properties.n, b.properties.n); });
       mapPath = path; areaReady(); lakes.draw(path);
+      // Show only this country's lakes: the lakes layer is clipped to the country's own regions,
+      // so lakes just across the border (Canada's, on the US map) are not drawn over the empty sea.
+      var clip = svg.select("#rg-lake-clip");
+      if (clip.empty()) clip = svg.append("defs").append("clipPath").attr("id", "rg-lake-clip");
+      clip.selectAll("path").data(fc.features).join("path").attr("d", path);
+      lakes.node.attr("clip-path", "url(#rg-lake-clip)");
       svg.call(zoom.transform, d3.zoomIdentity);
       svg.attr("aria-label", "Map of " + places[key].n);
       pathsSel = g.selectAll("path").data(fc.features).join("path")

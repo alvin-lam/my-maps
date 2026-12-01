@@ -31,7 +31,7 @@ Live site: https://mymaps.alltripsconsidered.com/
 
 - **Territories:** Overseas territories are separate from their home country, such as French Guiana, the Canary Islands, the Azores, Svalbard and the Caribbean Netherlands.
 - **Tiny places:** Places missing from the map data, such as Gibraltar, Tuvalu and Tokelau, are added as small circles.
-- **Lakes:** About 160 large lakes, such as the Great Lakes, Lake Victoria and Lake Baikal, are drawn in the sea color on every map and in downloads and shares, so the water separates the countries around it. Taps pass through a lake to the country or region underneath.
+- **Lakes:** About 160 large lakes, such as the Great Lakes, Lake Victoria and Lake Baikal, are drawn in the sea color on every map and in downloads and shares, so the water separates the countries around it. Taps pass through a lake to the country or region underneath. On the Country tab, only lakes inside the chosen country are shown.
 - **Disputed areas:** Places such as Crimea, the Golan Heights and Abkhazia are separate entries. Each shows a note about who administers it and who claims it. Flags and notes follow the position of the United Nations where it has one.
 
 ### Export, download and share
