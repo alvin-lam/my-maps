@@ -85,8 +85,8 @@
     world = {};
     try { world = JSON.parse(get(WORLD_KEY)) || {}; } catch (e) {}
     keys = Object.keys(index).filter(function (k) { return places[k]; }).sort(function (a, b) { return byName(places[a].n, places[b].n); });
-    // Countries already on either map come first, so the ones that matter are a short scroll away.
-    mine = keys.filter(function (k) { return world[k] || (data[k] && Object.keys(data[k]).length); });
+    // Countries already on either map come first (not ones only planned), so the ones that matter are a short scroll away.
+    mine = keys.filter(function (k) { return (world[k] && world[k] !== "planning") || (data[k] && Object.keys(data[k]).length); });
     return { keys: keys, mine: mine, world: world };
   }
   function showCurrent() { input.value = current ? placeName(current) : ""; clearBtn.hidden = true; }
