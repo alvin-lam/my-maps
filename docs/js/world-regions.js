@@ -88,6 +88,8 @@
   $("wr-zoom-out").addEventListener("click", function () { svg.transition().call(zoom.scaleBy, 1 / 1.6); });
   // ⟲ goes back to the whole world.
   $("wr-zoom-reset").addEventListener("click", function () { overview(true); });
+  // A tap on the sea (not on any country) also goes back to the whole world. Dragging the map does not count as a tap.
+  svg.on("click.overview", function (e) { if (current && e.target === svg.node()) overview(true); });
 
   function draw() {
     wproj.fitExtent([[6, 6], [W - 6, H - 6]], { type: "FeatureCollection", features: features });
